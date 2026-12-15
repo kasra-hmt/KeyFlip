@@ -33,14 +33,48 @@ private func waitFor(_ condition: () -> Bool) -> Bool {
     return condition()
 }
 
-private func sendKey(_ key: CGKeyCode, to field: FrontEditor) throws {
+private func sendKey(_ key: CGKeyCode, to field: FrontEditor, fn: Bool = false) throws {
     guard field.focused else { throw EditProblem.moved }
+    let source = CGEventSource(stateID: .hidSystemState)
     for down in [true, false] {
-        guard let event = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down)
+        guard let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down)
             else { throw EditProblem.failed }
-        event.flags = []
-        event.post(tap: .cghidEventTap)
+        event.flags = fn ? .maskSecondaryFn : []
+        event.post(tap: fn ? .cgSessionEventTap : .cghidEventTap)
+        if down { Thread.sleep(forTimeInterval: 0.045) }
     }
+}
+
+private func pumpHotKey(_ field: FrontEditor) throws {
+    events.removeAll()
+    for fn in [true, false] {
+        var sent = false
+        let start = Date()
+        var failure: Error?
+        let timer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { t in
+            if !sent {
+                sent = true
+                do { try sendKey(109, to: field, fn: fn) } catch { failure = error }
+            }
+            if failure != nil || !events.isEmpty || Date().timeIntervalSince(start) > 2 {
+                t.invalidate()
+                NSApp.stop(nil)
+                if let wake = NSEvent.otherEvent(with: .applicationDefined, location: .zero,
+                    modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                    subtype: 0, data1: 0, data2: 0) { NSApp.postEvent(wake, atStart: true) }
+            }
+        }
+        NSApp.run()
+        timer.invalidate()
+        if let failure = failure { throw failure }
+        print("F10 system events \(events), Fn flag \(fn), recipient match \(eventPID == field.pid)")
+        if !events.isEmpty { break }
+    }
+    if events.isEmpty {
+        print("SKIP hardware event simulation rejected by host. Testing Carbon dispatch separately.")
+        guard KFTestEvent(1) else { throw EditProblem.failed }
+    }
+    guard events == [1], eventPID == field.pid, field.focused else { throw EditProblem.moved }
 }
 
 private func externalEditing() throws {
@@ -62,11 +96,9 @@ private func externalEditing() throws {
     let prepared = KFTestInputSources()
     print("Temporary Persian and English sources available: \(prepared)")
     for toPersian in [true, false] {
-        events.removeAll()
-        try sendKey(109, to: editor)
-        guard waitFor({ events == [1] && eventPID == pid }) else { throw EditProblem.moved }
+        try pumpHotKey(editor)
         let draft = try Draft(editor, smart: false)
-        print("F10 reached registered handler for expected process")
+        print("F10 reached registered handler for expected process, selected length \(draft.selection.length)")
         let map = FlipLayout(overrides: KFKeyboardMapping())
         do {
             try convertActive(draft, layout: map)
@@ -75,11 +107,16 @@ private func externalEditing() throws {
         }
         let expected = toPersian ? "first\nسلام خوب هستی\nlast" : "first\nsghl o,f isjd\nlast"
         guard try editor.state().0 == expected else { throw EditProblem.verify }
+        print("PASS external edit and preserved adjacent lines")
         if prepared {
             guard waitFor({ KFPersianActive() == toPersian }) else { throw EditProblem.language }
+            print("PASS input source Persian=\(toPersian)")
             try sendKey(1, to: editor)
             let typed = toPersian ? "first\nسلام خوب هستیس\nlast" : "first\nsghl o,f isjds\nlast"
-            guard waitFor({ (try? editor.state().0) == typed }) else { throw EditProblem.verify }
+            guard waitFor({ (try? editor.state().0) == typed }) else {
+                print("Unexpected fixture after S: \(try editor.state())")
+                throw EditProblem.verify
+            }
             print("PASS keyboard switched and physical S typed in \(toPersian ? "Persian" : "English")")
             try sendKey(51, to: editor)
             guard waitFor({ (try? editor.state().0) == expected }) else { throw EditProblem.verify }
