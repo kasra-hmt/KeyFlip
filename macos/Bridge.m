@@ -93,6 +93,26 @@ static id choose(bool persian, bool enabledOnly) {
     return first;
 }
 
+#ifdef KEYFLIP_TESTS
+static id savedInput, addedLayout;
+bool KFTestInputSources(void) {
+    if (!getenv("GITHUB_ACTIONS")) return false;
+    savedInput = CFBridgingRelease(TISCopyCurrentKeyboardInputSource());
+    if (!choose(true, true)) {
+        id source = choose(true, false);
+        if (!source || TISEnableInputSource((__bridge TISInputSourceRef)source) != noErr) return false;
+        addedLayout = source;
+    }
+    return KFSwitch(false);
+}
+void KFRestoreTestSources(void) {
+    if (savedInput) TISSelectInputSource((__bridge TISInputSourceRef)savedInput);
+    if (addedLayout) TISDisableInputSource((__bridge TISInputSourceRef)addedLayout);
+    savedInput = nil;
+    addedLayout = nil;
+}
+#endif
+
 bool KFPersianActive(void) {
     id current = CFBridgingRelease(TISCopyCurrentKeyboardInputSource());
     return isPersian((__bridge TISInputSourceRef)current);
@@ -116,7 +136,7 @@ NSDictionary<NSString *, NSString *> *KFKeyboardMapping(void) {
                             12,13,14,15,17,16,32,34,31,35,33,30,42,
                             0,1,2,3,5,4,38,40,37,41,39,6,7,8,9,11,45,46,43,47,44};
     NSArray<NSString *> *keysUS = @[@"~!@#$%^&*()_+QWERTYUIOP{}|ASDFGHJKL:\"ZXCVBNM<>?",
-                                    @"\x60" @"1234567890-=qwertyuiop[]\\asdfghjkl;'zxcvbnm,./"];
+                                    @"`1234567890-=qwertyuiop[]\\asdfghjkl;'zxcvbnm,./"];
     NSMutableDictionary *out = [NSMutableDictionary dictionary];
     for (int row = 0; row < 2; row++) {
         NSString *us = keysUS[row];

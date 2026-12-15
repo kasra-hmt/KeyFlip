@@ -6,6 +6,8 @@ typedef void (*KFFunction)(int command, int pid);
 int KFInstall(KFFunction callback);
 void KFRemove(void);
 bool KFTestEvent(int command);
+bool KFTestInputSources(void);
+void KFRestoreTestSources(void);
 NSDictionary<NSString *, NSString *> *KFKeyboardMapping(void);
 bool KFPersianActive(void);
 bool KFSwitch(bool persian);

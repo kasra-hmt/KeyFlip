@@ -1,6 +1,11 @@
 import Cocoa
 import ApplicationServices
 
+func convertActive(_ draft: Draft, layout: FlipLayout) throws {
+    let (value, fa) = layout.flip(draft.part, activePersian: KFPersianActive())
+    if try draft.replace(value), draft.editor.focused, !KFSwitch(fa) { throw EditProblem.language }
+}
+
 enum EditProblem: LocalizedError {
     case field, moved, protected, empty, size, denied, failed, verify, language, clipboard
     var errorDescription: String? {

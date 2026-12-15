@@ -1,6 +1,96 @@
 import Cocoa
 
 private var events: [Int32] = []
+private var eventPID: pid_t = 0
+
+// Separate process using an actual macOS text view. No user's editor is targeted.
+func runFixture() {
+    NSApp.setActivationPolicy(.regular)
+    let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 580, height: 330),
+                         styleMask: [.titled, .closable], backing: .buffered, defer: false)
+    panel.title = "KeyFlip integration fixture"
+    let (scroll, box) = textPane(280, editable: true)
+    panel.contentView = scroll
+    box.string = "first\nsghl o,f isjd\nlast"
+    box.setSelectedRange(NSRange(location: 12, length: 0))
+    panel.center()
+    DispatchQueue.main.async {
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+        panel.makeFirstResponder(box)
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now()+45) { exit(0) }
+    withExtendedLifetime(panel) { NSApp.run() }
+}
+
+private func waitFor(_ condition: () -> Bool) -> Bool {
+    let end = Date().addingTimeInterval(6)
+    while Date() < end {
+        if condition() { return true }
+        if let event = NSApp.nextEvent(matching: .any, until: Date().addingTimeInterval(0.03),
+                                      inMode: .default, dequeue: true) { NSApp.sendEvent(event) }
+    }
+    return condition()
+}
+
+private func sendKey(_ key: CGKeyCode, to field: FrontEditor) throws {
+    guard field.focused else { throw EditProblem.moved }
+    for down in [true, false] {
+        guard let event = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down)
+            else { throw EditProblem.failed }
+        event.flags = []
+        event.post(tap: .cghidEventTap)
+    }
+}
+
+private func externalEditing() throws {
+    guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true",
+          AXIsProcessTrusted() else { print("SKIP external editor without hosted AX trust"); return }
+    NSApp.finishLaunching()
+    let child = Process()
+    child.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
+    child.arguments = ["--fixture"]
+    try child.run()
+    defer { if child.isRunning { child.terminate() } }
+    let pid = child.processIdentifier
+    print("Checking focused external text field")
+    guard waitFor({ (try? FrontEditor(pid: pid).state().0) == "first\nsghl o,f isjd\nlast" })
+        else { throw EditProblem.field }
+    let editor = try FrontEditor(pid: pid)
+    guard editor.select(NSRange(location: 13, length: 0)) else { throw EditProblem.failed }
+    defer { KFRestoreTestSources() }
+    let prepared = KFTestInputSources()
+    print("Temporary Persian and English sources available: \(prepared)")
+    for toPersian in [true, false] {
+        events.removeAll()
+        try sendKey(109, to: editor)
+        guard waitFor({ events == [1] && eventPID == pid }) else { throw EditProblem.moved }
+        let draft = try Draft(editor, smart: false)
+        print("F10 reached registered handler for expected process")
+        let map = FlipLayout(overrides: KFKeyboardMapping())
+        do {
+            try convertActive(draft, layout: map)
+        } catch EditProblem.language where !prepared {
+            print("SKIP input source not available on host")
+        }
+        let expected = toPersian ? "first\nسلام خوب هستی\nlast" : "first\nsghl o,f isjd\nlast"
+        guard try editor.state().0 == expected else { throw EditProblem.verify }
+        if prepared {
+            guard waitFor({ KFPersianActive() == toPersian }) else { throw EditProblem.language }
+            try sendKey(1, to: editor)
+            let typed = toPersian ? "first\nسلام خوب هستیس\nlast" : "first\nsghl o,f isjds\nlast"
+            guard waitFor({ (try? editor.state().0) == typed }) else { throw EditProblem.verify }
+            print("PASS keyboard switched and physical S typed in \(toPersian ? "Persian" : "English")")
+            try sendKey(51, to: editor)
+            guard waitFor({ (try? editor.state().0) == expected }) else { throw EditProblem.verify }
+        }
+        if toPersian {
+            guard editor.select(NSRange(location: 6, length: "سلام خوب هستی".utf16.count))
+                else { throw EditProblem.failed }
+        }
+    }
+    print("PASS cross-process F10, real selection, real line, both directions, adjacent text preserved")
+}
 
 private final class FakeEditor: Editor {
     var focused = true
@@ -61,7 +151,7 @@ func integration() throws {
     try Draft(fake, smart: false).replace("سلام")
     precondition(fake.writes == 1 && fake.value == "سلام")
     print("PASS stale text, focus change and verified paste fallback model")
-    let mask = KFInstall { key, _ in events.append(key) }
+    let mask = KFInstall { key, pid in events.append(key); eventPID = pid }
     defer { KFRemove() }
     print("Carbon registered shortcut mask \(mask) of 7")
     precondition(mask & 1 == 1)
@@ -69,4 +159,5 @@ func integration() throws {
     precondition(events == [1,2,3])
     print("PASS Carbon F10 registration and dispatch of three hotkey events")
     print("Accessibility trust on this runner: \(AXIsProcessTrusted())")
+    try externalEditing()
 }

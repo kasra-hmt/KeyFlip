@@ -206,8 +206,7 @@ final class KeyFlipApp: NSObject, NSApplicationDelegate {
                 }
                 try draft.replace(result)
             } else {
-                let (value, fa) = layout.flip(draft.part, activePersian: KFPersianActive())
-                if try draft.replace(value), target.focused, !KFSwitch(fa) { throw EditProblem.language }
+                try convertActive(draft, layout: layout)
             }
         } catch EditProblem.denied {
             access()

@@ -3,6 +3,10 @@ import Cocoa
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 #if KEYFLIP_TESTS
+if CommandLine.arguments.contains("--fixture") {
+    runFixture()
+    exit(0)
+}
 do {
     try integration()
 } catch {

@@ -24,7 +24,8 @@ for cpu in arm64 x86_64; do
     xcrun swiftc "${opts[@]}" -O -target "$target" "${sources[@]}" "$work/$cpu.o" -o "$work/KeyFlip-$cpu"
 done
 xcrun lipo -create "$work/KeyFlip-arm64" "$work/KeyFlip-x86_64" -output "$exe"
-xcrun lipo -verify_arch arm64 x86_64 "$exe"
+xcrun lipo "$exe" -verify_arch arm64 x86_64
+xcrun lipo "$exe" -archs
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --strict --verbose=2 "$app"
 "$exe" --self-check
