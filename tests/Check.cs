@@ -113,6 +113,64 @@ internal static class Check {
         if(!CreateProcess(app,new StringBuilder("\""+app+"\" "+(richOnly?"--rich-child":"--child")),IntPtr.Zero,IntPtr.Zero,true,0,IntPtr.Zero,null,ref si,out pi)){Console.WriteLine("CreateProcess "+Marshal.GetLastWin32Error());return 2;}
         if(WaitForSingleObject(pi.handle,20000)!=0)return 3;uint code;GetExitCodeProcess(pi.handle,out code);return (int)code;
     }
+    // Exercise editor navigation against local WinForms controls without
+    // moving the user's focus or writing the real clipboard.
+    sealed class KeyBox : IChatBox {
+        internal readonly TextBoxBase Field;
+        internal bool Reject, MissFirst;
+        internal int Keys;
+        internal KeyBox(TextBoxBase field){Field=field;}
+        public Task Key(ChatKey key){
+            Keys++;
+            int p=Field.SelectionStart;
+            int a=Field.Text.LastIndexOf('\n',Math.Max(0,p-1))+1;
+            int b=Field.Text.IndexOfAny(Selection.Breaks,p);
+            if(b<0)b=Field.Text.Length;
+            if(key==ChatKey.Home)Field.Select(a,0);
+            else if(key==ChatKey.End)Field.Select(b,0);
+            else if(key==ChatKey.ShiftEnd){if(!MissFirst)Field.Select(p,b-p);}
+            else if(key==ChatKey.ShiftHome)Field.Select(a,p-a);
+            else throw new Exception("Unexpected action");
+            return Task.FromResult(0);
+        }
+        public Task<bool> Precise(string s){throw new Exception("No precise selection");}
+        public Task Move(bool right,bool shift,int count){throw new Exception("Unexpected move");}
+        public Task<string> Read(){return Task.FromResult(Field.SelectedText);}
+        public Task<string> ReplaceLine(string old,string val,bool fa,bool standard){
+            if(Reject||old!=Field.SelectedText)return Task.FromResult(ChatLine.Changed);
+            Field.SelectedText=val;return Task.FromResult<string>(null);
+        }
+        internal string Run(string initial){
+            return ChatLine.Compatible(this,initial,new Layout(false),false).GetAwaiter().GetResult();
+        }
+    }
+    static void Compatibility(){
+        Eq("False",ActionEngine.CanNavigate(new Selection{Stop="protected",EditableFocus=true},true).ToString(),"blocked");
+        Eq("False",ActionEngine.CanNavigate(new Selection(),false).ToString(),"unknown non-editor");
+        Eq("True",ActionEngine.CanNavigate(new Selection(),true).ToString(),"system caret");
+        Eq("True",ActionEngine.CanNavigate(new Selection{EditableFocus=true},false).ToString(),"editable without range");
+        foreach(bool rich in new[]{false,true}) using(var edit=rich?(TextBoxBase)new RichTextBox():new TextBox()){
+            edit.Multiline=true;edit.WordWrap=false;
+            string nl=rich?"\n":"\r\n";
+            string before="top"+nl+"sghl o,f isjd"+nl+"bottom";
+            var box=new KeyBox(edit);
+            foreach(bool reverse in new[]{false,true}){
+                edit.Text=before;edit.Select(8,0);box.MissFirst=reverse;
+                Eq("",box.Run("")??"","line status");
+                Eq("top"+nl+"سلام خوب هستی"+nl+"bottom",edit.Text,"preserve other lines");
+            }
+            edit.Text="abc اثممخ xyz";edit.Select(4,5);box.Keys=0;
+            Eq("",box.Run(edit.SelectedText)??"","selected status");
+            Eq("abc hello xyz",edit.Text,"preserve neighbours");
+            Eq("0",box.Keys.ToString(),"no navigation for selection");
+            edit.Text=before;edit.Select(8,0);box.Reject=true;
+            Eq(ChatLine.Changed,box.Run(""),"changed selection");
+            Eq(before,edit.Text,"failed verification does not write");
+            box.Keys=0;
+            Eq(ChatLine.Changed,box.Run(null),"unknown copy");
+            Eq("0",box.Keys.ToString(),"no keys after unknown copy");
+        }
+    }
     static void LineControls() {
         Application.OleRequired(); // Rich Edit uses OLE when retaining content for undo.
         foreach(bool rich in new[]{false,true}) using(var host=new Form())using(var edit=rich?(TextBoxBase)new RichTextBox():new TextBox()){
@@ -203,6 +261,7 @@ internal static class Check {
     }
     [STAThread] public static int Main(string[] args) {
         Console.OutputEncoding=Encoding.UTF8;
+        if(args.Length==1&&args[0]=="--compat"){Compatibility();Console.WriteLine(count+" compatibility checks; "+fail+" failures.");return fail==0?0:1;}
         if(args.Length==1&&args[0]=="--keyboard")return KeyboardChecks.SelectionRules();
         if(args.Length==1&&args[0]=="--keyboard-window")return KeyboardChecks.Run(false);
         if(args.Length==1&&args[0]=="--keyboard-installed")return KeyboardChecks.Run(true);
@@ -218,14 +277,25 @@ internal static class Check {
         if(args.Length>0&&(args[0]=="--rich-child"||args[0]=="--rich-local")){
             var flags=new int[3];uint needed;
             if(args[0]=="--rich-child"&&(!ObjectFlags(GetProcessWindowStation(),1,flags,12,out needed)||(flags[2]&1)!=0))return 2;
-            using(var h=new HotWindow(false))using(var edit=new RichTextBox()){
+            Application.OleRequired();
+            using(var h=new HotWindow(false))using(var host=new Form())using(var edit=new RichTextBox()){
+                host.Controls.Add(edit);
+                IntPtr parent=host.Handle,created=edit.Handle;
                 foreach(string s in new[]{"sghl","a","اثممخ"}){
                     string pattern="before\n"+s+"\nafter";
-                    edit.Text=pattern;edit.Select(8,0);int a,b;
+                    edit.Text=pattern;edit.Select(8,0);Application.DoEvents();int a,b;
                     if(!Win.CaretLine(edit.Handle,8,out a,out b)||!Win.SetRange(edit.Handle,a,b))return 2;
+                    Eq(s,edit.SelectedText,"Rich Edit range before paste");
                     string value=new Layout(false).Convert(s,s=="اثممخ");
                     using(var clip=new Clip(h.Handle)){uint? owned=null;try{clip.Publish(value,clip.Baseline,ref owned);Win.Paste(edit.Handle);}finally{if(owned.HasValue)clip.Restore(owned.Value);}}
-                    Eq("before\n"+value+"\nafter",edit.Text,"Rich Edit pasted line");edit.Undo();Eq(pattern,edit.Text,"Rich Edit single undo");
+                    Eq("before\n"+value+"\nafter",edit.Text,"Rich Edit pasted line");
+                    Application.DoEvents();
+                    edit.Undo();
+                    Eq(pattern,edit.Text,"Rich Edit single undo");
+                    edit.Select(7,s.Length);
+                    Eq("True",Win.Replace(edit.Handle,value).ToString(),"direct rich replacement");
+                    Eq("before\n"+value+"\nafter",edit.Text,"direct rich contents");
+                    edit.Undo();Eq(pattern,edit.Text,"direct rich single undo");
                 }
             }
             Console.WriteLine(count+" Rich Edit checks; "+fail+" failures.");return fail==0?0:1;

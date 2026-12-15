@@ -2,7 +2,7 @@
 
 Fix text typed with the wrong Persian or English keyboard layout on Windows and Linux. Press **F10** to convert the selection or current line. Use **Ctrl+F10** to review individual words in a mixed draft.
 
-[Windows .exe](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.0/KeyFlip.exe) · [Ubuntu / Debian .deb](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.0/keyflip_1.4.0-1_all.deb) · [Linux .tar.gz](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.0/KeyFlip-Linux-1.4.0.tar.gz) · [Linux setup](linux/README.md)
+[Windows .exe](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.1/KeyFlip.exe) · [Ubuntu / Debian .deb](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.1/keyflip_1.4.1-1_all.deb) · [Linux .tar.gz](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.1/KeyFlip-Linux-1.4.1.tar.gz) · [Linux setup](linux/README.md)
 
 <div dir="rtl">
 
@@ -12,7 +12,7 @@ Fix text typed with the wrong Persian or English keyboard layout on Windows and 
 
 ### نصب در لینوکس
 
-در اوبونتو یا دبیان [بستهٔ نصب](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.0/keyflip_1.4.0-1_all.deb) را بگیر. در پوشهٔ دانلود فرمان <code dir="ltr">sudo apt install ./keyflip_1.4.0-1_all.deb</code> را اجرا کن. در X11 برنامه را از منو باز کن. در GNOME روی Wayland، پس از خروج و ورود دوباره، افزونهٔ KeyFlip را فعال کن. [راهنمای فارسی لینوکس و محدودیت‌ها](linux/README.md)
+در اوبونتو یا دبیان [بستهٔ نصب](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.1/keyflip_1.4.1-1_all.deb) را بگیر. در پوشهٔ دانلود فرمان <code dir="ltr">sudo apt install ./keyflip_1.4.1-1_all.deb</code> را اجرا کن. در X11 برنامه را از منو باز کن. در GNOME روی Wayland، پس از خروج و ورود دوباره، افزونهٔ KeyFlip را فعال کن. [راهنمای فارسی لینوکس و محدودیت‌ها](linux/README.md)
 
 ### نصب در ویندوز
 
@@ -26,6 +26,8 @@ Fix text typed with the wrong Persian or English keyboard layout on Windows and 
 در حالت هوشمند، یک واژه ممکن است در هر دو زبان معتبر باشد. برای متن دوزبانه، پیش‌نمایش را بررسی کن. اگر کادر نوشتن اجازهٔ خواندن متن را ندهد، از گزینهٔ «تبدیل دستی و آزمایش» در منوی برنامه استفاده کن.
 
 ### سازگاری و حریم خصوصی
+
+در ویندوز، اگر کادر قابل ویرایش باشد ولی محدودهٔ خط را گزارش نکند، برنامه با کلیدهای Home و Shift+End سطر را انتخاب و متن انتخابی را دوباره بررسی می‌کند. در کادرهای دارای شکست خودکار، برای تبدیل کل پاراگراف بهتر است خودت محدوده را انتخاب کنی. در لینوکس با X11، اگر برنامه ویرایش مستقیم را رد کند ولی انتخاب قابل تأیید باشد، KeyFlip مسیر چسباندن متن را هم امتحان می‌کند.
 
 KeyFlip روی ویندوز ۱۰ و ۱۱ با <bdi>.NET Framework 4.8</bdi> اجرا می‌شود. برای تغییر زبان پس از تبدیل، هر دو کیبورد فارسی و انگلیسی را در ویندوز فعال کن. برنامه از فارسی، فارسی استاندارد و چیدمان انگلیسی آمریکا پشتیبانی می‌کند.
 
@@ -44,6 +46,7 @@ Run these commands from the repository root in Windows PowerShell with .NET Fram
 .\tests\BuildTests.cmd
 .\tests\Check.exe
 .\tests\Check.exe --line-controls
+.\tests\Check.exe --compat
 .\tests\Check.exe --keyboard
 .\tests\Check.exe --smart
 .\tests\Check.exe --smart-native

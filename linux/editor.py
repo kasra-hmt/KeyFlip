@@ -54,7 +54,7 @@ def focused_field():
                 if role in (Atspi.Role.PASSWORD_TEXT, Atspi.Role.TERMINAL):
                     raise Unavailable("تبدیل داخل فیلد رمز یا ترمینال غیرفعال است.")
                 if flags.contains(state.EDITABLE):
-                    if {"Text", "EditableText"}.issubset(node.get_interfaces()):
+                    if "Text" in node.get_interfaces():
                         return node
             if not flags.contains(state.MANAGES_DESCENDANTS):
                 queue.extend(children(node))
@@ -92,7 +92,7 @@ class Draft:
     def part(self):
         return self.text[self.start:self.end]
 
-    def replace(self, result, after_review=False):
+    def replace(self, result, after_review=False, paste=None):
         if result == self.part:
             return False
         obj = self.node
@@ -107,6 +107,10 @@ class Draft:
                                  or selection(obj) != ((self.start, self.end) if self.selected else None)):
             raise Unavailable("انتخاب متن تغییر کرد. دوباره امتحان کن.")
         start, end = self.start, self.end
+        if "EditableText" not in obj.get_interfaces():
+            if paste and not after_review:
+                return paste(self, result)
+            raise Unavailable("پیشنهادها را با دکمهٔ کپی نتیجه به ویرایشگر منتقل کن.")
         before, tail = self.text[:start], self.text[end:]
         combined = self.text[:end] + result + tail
         expected = before + result + tail
@@ -135,6 +139,8 @@ class Draft:
                 cursor(obj, self.caret)
                 if self.selected:
                     Atspi.Text.add_selection(obj, start, end)
+                if n == 0 and paste and not after_review:
+                    return paste(self, result)
                 raise Unavailable("ویرایشگر جایگزینی را قبول نکرد. متن اصلی حفظ شد.")
             raise Unavailable("ویرایشگر هم‌زمان متن را تغییر داد. نتیجه را پیش از ادامه بررسی کن.")
         cursor(obj, start + len(result) if self.selected else min(start + len(result), self.caret))

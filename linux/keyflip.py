@@ -15,7 +15,7 @@ def main():
     modes.add_argument("--shell-flip", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--from-fa", action="store_true", help="prefer Persian input for ties")
     parser.add_argument("--winkeys", action="store_true", help="use Persian (Windows) instead of Persian")
-    parser.add_argument("--version", action="version", version="KeyFlip 1.4.0 • Linux")
+    parser.add_argument("--version", action="version", version="KeyFlip 1.4.1 • Linux")
     args = parser.parse_args()
     if args.stdin:
         sys.stdout.write(Layout(args.winkeys).flip(sys.stdin.read(), args.from_fa)[0])

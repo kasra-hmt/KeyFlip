@@ -132,7 +132,11 @@ def action(smart, keyboard, args):
                 draft.replace(result, after_review=True)
         else:
             result, target = layout.flip(draft.part, fa)
-            if draft.replace(result):
+            fallback = None
+            if keyboard:
+                from x11paste import Paste
+                fallback = Paste(keyboard)
+            if draft.replace(result, paste=fallback):
                 if args.shell_flip:
                     print(target, flush=True)
                 elif keyboard and not keyboard.switch(target):

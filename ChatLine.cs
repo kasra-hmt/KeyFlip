@@ -18,6 +18,16 @@ internal static class ChatLine {
     static async Task<string> Visual(IChatBox box){
         await box.Key(ChatKey.Home);await box.Key(ChatKey.ShiftEnd);return await box.Read();
     }
+    // A clipboard provider without TextPattern must still prove a selection.
+    // A whole-line copy marker from an IDE is never a selection by itself.
+    internal static async Task<string> Compatible(IChatBox box,string initial,Layout map,bool fa) {
+        if(initial==null)return Changed;
+        if(initial.Length!=0)return await ConvertSelection(box,initial,map,fa);
+        string line=await Visual(box);
+        if(line==""){await box.Key(ChatKey.End);await box.Key(ChatKey.ShiftHome);line=await box.Read();}
+        if(!Single(line))return Changed;
+        return await ConvertSelection(box,line,map,fa);
+    }
     static bool Fits(string target,string part,bool back){
         return Single(part)&&(back?target.EndsWith(part,StringComparison.Ordinal):target.StartsWith(part,StringComparison.Ordinal));
     }
@@ -122,8 +132,9 @@ internal sealed class WindowsChat:IChatBox,IDisposable {
     }
     public Task<string> Read(){return Read(false);}
     internal Task<string> ReadExact(){return Read(true);}
+    internal Task<string> Initial(){return Read(false,true);}
     internal bool HasClipboard(){return Clipboard()!=null;}
-    async Task<string> Read(bool confirmCopy){
+    async Task<string> Read(bool confirmCopy,bool initial=false){
         await Guard();
         var probe=Task.Run((Func<Selection>)Selection.Inspect);
         Selection seen=null;
@@ -139,6 +150,9 @@ internal sealed class WindowsChat:IChatBox,IDisposable {
                 if(Clip.GetClipboardSequenceNumber()!=old){
                     uint seq;bool line;string s=c.ReadCopy(target,out seq,out line);
                     if(seq!=0)owned=seq;
+                    if(initial&&target.Same()&&seq!=0&&s!=null&&line)return "";
+                    if(initial&&seen!=null&&seen.Range==null&&s!=null&&
+                            (s.EndsWith("\r")||s.EndsWith("\n")))return null;
                     return target.Same()&&seq!=0&&!line?s:null;
                 }
                 if(!target.Same())return null;

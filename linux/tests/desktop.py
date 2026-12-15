@@ -137,6 +137,26 @@ def tests(program):
         assert result.stdout.strip() == b"ir"
         assert capture().text == "hi سلام and more"
         print("PASS one-shot command and GNOME destination reply")
+    import gi
+    gi.require_version("Gdk", "3.0")
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gdk, Gtk
+    from unittest.mock import patch
+    from x11paste import Paste
+    board = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+    board.set_text("keep this", -1)
+    Gdk.Display.get_default().sync()
+    for fields, replacement, expected in [
+        ((), "سلام خوب هستی", "اول\nسلام خوب هستی\nlast\nاثممخ"),
+        (("entry",), "سلام", "hi سلام and more"),
+    ]:
+        with field(*fields):
+            d = wait(capture)
+            with patch.object(Atspi.EditableText, "insert_text", return_value=False):
+                assert d.replace(replacement, paste=Paste(keyboard))
+            assert contents(d.node) == expected
+            assert board.wait_for_text() == "keep this"
+    print("PASS rejected direct edit, X11 paste for line and selection, clipboard restored")
 
 
 if __name__ == "__main__":

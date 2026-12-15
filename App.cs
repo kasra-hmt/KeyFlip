@@ -7,7 +7,7 @@ using System.Windows.Forms;
 [assembly:AssemblyTitle("KeyFlip")]
 [assembly:AssemblyProduct("KeyFlip")]
 [assembly:AssemblyDescription("Persian and US English keyboard layout converter for a selection or current line")]
-[assembly:AssemblyVersion("1.4.0.0")]
+[assembly:AssemblyVersion("1.4.1.0")]
 
 namespace KeyFlip {
 internal static class Program {
@@ -61,7 +61,7 @@ internal sealed class Tray:ApplicationContext {
         SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
         win=new HotWindow();win.Pressed+=OnHotkey;win.SmartPressed+=OnSmart;
         menu=new ContextMenuStrip{RightToLeft=RightToLeft.Yes,ShowImageMargin=false,ShowCheckMargin=true};
-        var title=new ToolStripMenuItem("KeyFlip 1.4"){Enabled=false};
+        var title=new ToolStripMenuItem("KeyFlip 1.4.1"){Enabled=false};
         menu.Items.Add(title);menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("تبدیل دستی و آزمایش…",null,(s,e)=>ManualWindow());
         menu.Items.Add("آزمایش اصلاح هوشمند…",null,(s,e)=>{ManualWindow();manual.SmartMode();});
@@ -84,7 +84,7 @@ internal sealed class Tray:ApplicationContext {
         exit=new ToolStripMenuItem("خروج"); exit.Click+=(s,e)=>{if(!busy)ExitThread();};menu.Items.Add(exit);
         menu.Opening+=(s,e)=>{start.Checked=Options.Startup;exit.Enabled=!busy;foreach(ToolStripMenuItem i in profiles.DropDownItems)i.Checked=(string)i.Tag==Options.Mode;};
         art=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        icon=new NotifyIcon{Icon=art??SystemIcons.Application,Text="KeyFlip 1.4  |  F10 تبدیل متن و تغییر زبان کیبورد",ContextMenuStrip=menu,Visible=true};
+        icon=new NotifyIcon{Icon=art??SystemIcons.Application,Text="KeyFlip 1.4.1  |  F10 تبدیل متن و تغییر زبان کیبورد",ContextMenuStrip=menu,Visible=true};
         icon.DoubleClick+=(s,e)=>ManualWindow();
         Tip(win.LineRegistered?"با F10 متن را تبدیل کن و با زبان جدید به تایپ ادامه بده.":"کلید F10 در اختیار برنامهٔ دیگری است. پس از آزاد شدن آن، KeyFlip را دوباره اجرا کن.");
     }

@@ -75,7 +75,10 @@ internal sealed class Clip : IDisposable {
             uint f=0;
             while((f=EnumClipboardFormats(f))!=0){
                 string n=Name(f);
-                if(n=="VisualStudioEditorOperationsLineCutCopyClipboardTag"||n=="MSDEVLineSelect"||n=="MSDEVColumnSelect")lineCopy=true;
+                    if(n=="MSDEVColumnSelect"){
+                        lineCopy=true;version=GetClipboardSequenceNumber();return null;
+                    }
+                    if(n=="VisualStudioEditorOperationsLineCutCopyClipboardTag"||n=="MSDEVLineSelect")lineCopy=true;
             }
             IntPtr h=GetClipboardData(Unicode); version=GetClipboardSequenceNumber();
             if(h==IntPtr.Zero)return null;

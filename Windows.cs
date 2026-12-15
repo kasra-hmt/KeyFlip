@@ -27,6 +27,12 @@ internal static class Win {
     [DllImport("user32.dll",SetLastError=true)] static extern uint SendInput(uint count,Input[] events,int size);
     internal static string Class(IntPtr w) { var s=new StringBuilder(256); GetClassName(w,s,s.Capacity); return s.ToString(); }
     internal static IntPtr Focus(uint tid) { var i=new GuiInfo(); i.size=Marshal.SizeOf(i); return GetGUIThreadInfo(tid,ref i)?i.focus:IntPtr.Zero; }
+    internal static bool HasCaret(IntPtr field) {
+        uint pid;
+        uint thread=GetWindowThreadProcessId(field,out pid);
+        var i=new GuiInfo();i.size=Marshal.SizeOf(i);
+        return thread!=0&&GetGUIThreadInfo(thread,ref i)&&i.focus==field&&i.caret==field;
+    }
     internal static bool Modifiers() {
         foreach(int k in new int[]{16,17,18,91,92,1,2}) if(GetAsyncKeyState(k)<0) return true;
         return false;
@@ -95,6 +101,16 @@ internal static class Win {
     internal static bool CaretLine(IntPtr w,int caret,out int a,out int b) {
         a=b=caret;
         if(!At(w,caret,caret))return false;
+        if(Rich(w)&&!Class(w).Equals("RichEdit",StringComparison.OrdinalIgnoreCase)){
+            // After undo, Rich Edit can return stale EM_LINELENGTH results until
+            // it repaints. Rich Edit 2+ indexes each CRLF as one character.
+            string text=ReadEdit(w).Replace("\r\n","\n");
+            if(caret<0||caret>text.Length)return false;
+            a=caret==0?0:text.LastIndexOfAny(Selection.Breaks,caret-1)+1;
+            b=text.IndexOfAny(Selection.Breaks,caret);
+            if(b<0)b=text.Length;
+            return At(w,caret,caret);
+        }
         if((GetWindowLongW(w,-16)&4)==0){a=0;b=Query(w,0xc1,0);return b>=caret;}
         var clock=System.Diagnostics.Stopwatch.StartNew();
         int row=Query(w,0xc9,-1),rows=Query(w,0xba,0);
@@ -120,7 +136,20 @@ internal static class Win {
         }
         return b-a<=2000000 && At(w,caret,caret);
     }
-    internal static bool Replace(IntPtr w,string value) {IntPtr r;return TextMsg(w,0xc2,(IntPtr)1,value,2,1200,out r)!=IntPtr.Zero;}
+    static bool RichTransaction(IntPtr w,Func<bool> edit){
+        // A first RTL insertion into an LTR Rich Edit document can otherwise
+        // lose the deleted run on Undo. Change only SES_BIDI, then restore it.
+        const int getStyle=0x400+205,setStyle=0x400+204;
+        var bidi=(IntPtr)4096;
+        IntPtr before,r;
+        bool restore=Rich(w)&&IntMsg(w,getStyle,IntPtr.Zero,IntPtr.Zero,2,350,out before)!=IntPtr.Zero
+            &&(before.ToInt64()&4096)==0&&IntMsg(w,setStyle,bidi,bidi,2,350,out r)!=IntPtr.Zero;
+        try{return edit();}
+        finally{if(restore)IntMsg(w,setStyle,IntPtr.Zero,bidi,2,350,out r);}
+    }
+    internal static bool Replace(IntPtr w,string value) {
+        return RichTransaction(w,()=>{IntPtr r;return TextMsg(w,0xc2,(IntPtr)1,value,2,1200,out r)!=IntPtr.Zero;});
+    }
     internal static string ReadEdit(IntPtr w){
         if((GetWindowLongW(w,-16)&(0x20|0x800))!=0)throw new InvalidOperationException("کادر رمز عبور یا فقط خواندنی است.");
         int size=Query(w,14,0);if(size<0||size>1000000)throw new InvalidOperationException("برای این متن بزرگ، آن را در چند بخش بررسی کن.");
@@ -129,7 +158,9 @@ internal static class Win {
         return buf.ToString();
     }
     internal static bool Rich(IntPtr w){return Class(w).IndexOf("richedit",StringComparison.OrdinalIgnoreCase)>=0;}
-    internal static bool Paste(IntPtr w){IntPtr r;return IntMsg(w,0x302,IntPtr.Zero,IntPtr.Zero,2,1500,out r)!=IntPtr.Zero;}
+    internal static bool Paste(IntPtr w){
+        return RichTransaction(w,()=>{IntPtr r;return IntMsg(w,0x302,IntPtr.Zero,IntPtr.Zero,2,1500,out r)!=IntPtr.Zero;});
+    }
     internal static bool CopySelection(IntPtr w){IntPtr r;return TextMsg(w,0x301,IntPtr.Zero,null,2,800,out r)!=IntPtr.Zero;}
 }
 internal sealed class Target {

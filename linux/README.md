@@ -1,6 +1,6 @@
 # KeyFlip for Linux
 
-[Ubuntu / Debian](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.0/keyflip_1.4.0-1_all.deb) · [Portable archive](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.0/KeyFlip-Linux-1.4.0.tar.gz) · [Checksums](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.0/SHA256SUMS)
+[Ubuntu / Debian](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.1/keyflip_1.4.1-1_all.deb) · [Portable archive](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.1/KeyFlip-Linux-1.4.1.tar.gz) · [Checksums](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.1/SHA256SUMS)
 
 <div dir="rtl">
 
@@ -11,7 +11,7 @@
 </div>
 
 ```sh
-sudo apt install ./keyflip_1.4.0-1_all.deb
+sudo apt install ./keyflip_1.4.1-1_all.deb
 ```
 
 <div dir="rtl">
@@ -46,7 +46,9 @@ gnome-extensions enable keyflip@kasra-hmt.github.io
 
 ### سازگاری و حریم خصوصی
 
-تبدیل و بررسی واژه‌ها روی دستگاه انجام می‌شود. برنامه از رابط دسترسی‌پذیری لینوکس <bdi>AT-SPI</bdi> برای خواندن و تغییر کادر فعال در زمان درخواست استفاده می‌کند. کلیدهای عادی ثبت نمی‌شوند. فقط دکمهٔ «کپی نتیجه» از کلیپ‌بورد استفاده می‌کند. برنامه در فیلدهای شناخته‌شدهٔ رمز و ترمینال تبدیل مستقیم انجام نمی‌دهد.
+تبدیل و بررسی واژه‌ها روی دستگاه انجام می‌شود. برنامه از رابط دسترسی‌پذیری لینوکس <bdi>AT-SPI</bdi> برای خواندن و تغییر کادر فعال در زمان درخواست استفاده می‌کند. کلیدهای عادی ثبت نمی‌شوند. برنامه در فیلدهای شناخته‌شدهٔ رمز و ترمینال تبدیل مستقیم انجام نمی‌دهد.
+
+در X11 اگر کادر اجازهٔ ویرایش مستقیم ندهد ولی متن و محدودهٔ انتخاب را گزارش کند، F10 از چسباندن متن کمک می‌گیرد. در این حالت برنامه موقتاً از کلیپ‌بورد استفاده می‌کند و متن سادهٔ قبلی را در صورت تغییر نکردن کلیپ‌بورد برمی‌گرداند. اگر کلیپ‌بورد شامل تصویر، فایل یا قالب‌بندی پشتیبانی‌نشده باشد، روش دوم متوقف می‌شود. تاریخچهٔ کلیپ‌بورد سیستم ممکن است یک نسخه از متن را نگه دارد.
 
 بعضی مرورگرها، برنامه‌های چت و ویرایشگرهای قالب‌دار اجازهٔ تغییر متن از این راه را نمی‌دهند. در این موارد از پنجرهٔ تبدیل دستی استفاده کن. تغییر متن قالب‌دار می‌تواند قالب آن را عوض کند. بررسی هوشمند بر اساس واژه‌نامه است و ممکن است اسم‌ها یا کلمه‌های دوپهلو را اشتباه تشخیص دهد. پیش‌نمایش را قبل از تأیید بخوان.
 
@@ -62,14 +64,16 @@ gnome-extensions enable keyflip@kasra-hmt.github.io
 
 Use the **English (US)** and **Persian** layouts. The app reads physical key positions from the system XKB data. For **Persian (Windows)**, X11 and the extension detect `ir+winkeys`. Manual commands can use `--winkeys`. Apps need to expose focused, editable plain text via AT-SPI. The manual editor is available when an application does not support direct edits.
 
+On X11, F10 can also paste over a verified selection if direct edits are unavailable. This temporarily uses the plain-text clipboard, which desktop clipboard history may retain.
+
 ## Portable build
 
 The archive includes the Python application, word lists and a GNOME extension zip. Install Python 3.9 or later, PyGObject, GTK 3 and AT-SPI 2 introspection bindings, the AT-SPI service, python-xlib, libX11, libxkbcommon and xkeyboard-config through your distribution. The launcher uses `/usr/bin/python3`. On Debian-based systems the dependencies are available with the following command.
 
 ```sh
 sudo apt install python3 python3-gi gir1.2-gtk-3.0 gir1.2-atspi-2.0 at-spi2-core python3-xlib libx11-6 libxkbcommon0 xkb-data
-tar -xzf KeyFlip-Linux-1.4.0.tar.gz
-cd KeyFlip-Linux-1.4.0
+tar -xzf KeyFlip-Linux-1.4.1.tar.gz
+cd KeyFlip-Linux-1.4.1
 ./keyflip
 ```
 

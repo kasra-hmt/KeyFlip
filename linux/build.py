@@ -10,11 +10,11 @@ import tempfile
 import zipfile
 
 HERE = Path(__file__).resolve().parent
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 APP = f"KeyFlip-Linux-{VERSION}"
 EXT = "keyflip@kasra-hmt.github.io"
 DESKTOP = "io.github.kasra_hmt.KeyFlip.desktop"
-MODULES = ("keyflip.py", "editor.py", "window.py", "keyflip_core.py", "x11keys.py",
+MODULES = ("keyflip.py", "editor.py", "window.py", "keyflip_core.py", "x11keys.py", "x11paste.py",
            "extra-fa.txt", "extra-en.txt")
 CONTROL = """Package: keyflip
 Version: {version}-1
