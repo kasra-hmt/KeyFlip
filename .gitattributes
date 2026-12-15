@@ -6,3 +6,5 @@
 data/en.txt -text
 data/fa.txt -text
 linux/** text eol=lf
+macos/** text eol=lf
+.github/workflows/*.yml text eol=lf

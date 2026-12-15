@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>KeyFlip</string>
+  <key>CFBundleDisplayName</key><string>KeyFlip</string>
+  <key>CFBundleIdentifier</key><string>io.github.kasra-hmt.KeyFlip</string>
+  <key>CFBundleExecutable</key><string>KeyFlip</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleIconFile</key><string>KeyFlip</string>
+  <key>CFBundleShortVersionString</key><string>1.4.2</string>
+  <key>CFBundleVersion</key><string>142</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSAccessibilityUsageDescription</key>
+  <string>KeyFlip reads and replaces text in the focused editor when you press a conversion shortcut.</string>
+</dict>
+</plist>
