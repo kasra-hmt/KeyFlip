@@ -124,8 +124,11 @@ def mapping(keyboard, args):
 
 def action(smart, keyboard, args):
     try:
-        draft = capture(smart)
+        focus = keyboard.focus() if keyboard else None
+        draft = capture(smart, args.target_pid)
         layout, fa = mapping(keyboard, args)
+        if keyboard and (not focus or keyboard.focus() != focus):
+            return 1
         if smart:
             result = review(draft.part, layout)
             if result is not None:
@@ -135,11 +138,11 @@ def action(smart, keyboard, args):
             fallback = None
             if keyboard:
                 from x11paste import Paste
-                fallback = Paste(keyboard)
+                fallback = Paste(keyboard, focus)
             if draft.replace(result, paste=fallback):
                 if args.shell_flip:
                     print(target, flush=True)
-                elif keyboard and not keyboard.switch(target):
+                elif keyboard and keyboard.focus() == focus and not keyboard.switch(target):
                     message("متن تبدیل شد. برای تغییر زبان، هر دو چیدمان English (US) و Persian را فعال کن.")
         return 0
     except (Unavailable, GLib.Error, ValueError, RuntimeError) as exc:

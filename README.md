@@ -1,18 +1,29 @@
 # KeyFlip
 
-Fix text typed with the wrong Persian or English keyboard layout on Windows and Linux. Press **F10** to convert the selection or current line. Use **Ctrl+F10** to review individual words in a mixed draft.
+Fix text typed with the wrong Persian or English keyboard layout on Windows, Linux and macOS. Press **F10** to convert the selection or current line. Use **Ctrl+F10** to review individual words in a mixed draft.
 
-[Windows .exe](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.1/KeyFlip.exe) · [Ubuntu / Debian .deb](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.1/keyflip_1.4.1-1_all.deb) · [Linux .tar.gz](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.1/KeyFlip-Linux-1.4.1.tar.gz) · [Linux setup](linux/README.md)
+| Platform | Download | Setup |
+|---|---|---|
+| Windows 10 and 11 | [KeyFlip.exe](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/KeyFlip.exe) | [Windows](Readme-fa.txt) |
+| macOS 13+ · Apple silicon and Intel | [KeyFlip.app in ZIP](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/KeyFlip-macOS-1.4.2.zip) | [macOS](macos/README.md) |
+| Ubuntu and Debian | [Debian package](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/keyflip_1.4.2-1_all.deb) | [X11 and Wayland](linux/README.md) |
+| Other Linux distributions | [Portable archive](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/KeyFlip-Linux-1.4.2.tar.gz) | [Dependencies](linux/README.md#portable-build) |
+
+The Mac build is ad hoc signed and has not been notarized by Apple. The GNOME Wayland extension is experimental. See [release notes and SHA-256 checksums](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.2).
 
 <div dir="rtl">
 
-## اصلاح متن فارسی و انگلیسی در ویندوز و لینوکس
+## اصلاح متن فارسی و انگلیسی در ویندوز، لینوکس و مک
 
 اگر به‌جای «سلام خوب هستی» نوشته‌ای <code dir="ltr">sghl o,f isjd</code>، نشانگر را روی همان خط بگذار و <bdi>F10</bdi> بزن. KeyFlip متن را اصلاح می‌کند و کیبورد را روی فارسی می‌گذارد. برای تبدیل «اثممخ» به <bdi>hello</bdi> و ادامهٔ تایپ به انگلیسی هم همین کلید را بزن.
 
+### نصب در مک
+
+فایل ZIP مک را باز کن و KeyFlip را به پوشهٔ Applications ببر. برای ویرایش نوشتهٔ برنامه‌های دیگر، در تنظیمات مک دسترسی Accessibility را برای آن فعال کن. اگر F10 صدا را قطع می‌کند، Fn را هم نگه دار. فایل امضای محلی دارد و توسط اپل تأیید نشده است. [راهنمای فارسی مک](macos/README.md)
+
 ### نصب در لینوکس
 
-در اوبونتو یا دبیان [بستهٔ نصب](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.1/keyflip_1.4.1-1_all.deb) را بگیر. در پوشهٔ دانلود فرمان <code dir="ltr">sudo apt install ./keyflip_1.4.1-1_all.deb</code> را اجرا کن. در X11 برنامه را از منو باز کن. در GNOME روی Wayland، پس از خروج و ورود دوباره، افزونهٔ KeyFlip را فعال کن. [راهنمای فارسی لینوکس و محدودیت‌ها](linux/README.md)
+در اوبونتو یا دبیان [بستهٔ نصب](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/keyflip_1.4.2-1_all.deb) را بگیر. در پوشهٔ دانلود فرمان <code dir="ltr">sudo apt install ./keyflip_1.4.2-1_all.deb</code> را اجرا کن. در X11 برنامه را از منو باز کن. در GNOME روی Wayland، پس از خروج و ورود دوباره، افزونهٔ KeyFlip را فعال کن. [راهنمای فارسی لینوکس و محدودیت‌ها](linux/README.md)
 
 ### نصب در ویندوز
 
@@ -22,6 +33,7 @@ Fix text typed with the wrong Persian or English keyboard layout on Windows and 
 
 - **F10** متن انتخاب‌شده یا خط جاری را تبدیل می‌کند و زبان کیبورد را با نتیجه هماهنگ می‌کند.
 - **Ctrl+F10** یا **Ctrl+Alt+Space** واژه‌های مشکوک را در بخش انتخاب‌شده یا کل کادر نوشتن نشان می‌دهد. پیشنهادها را مرور کن و «اعمال تغییرها» را بزن.
+- در مک از **Control+F10** یا **Control+Option+Space** برای بررسی واژه‌ها استفاده کن.
 
 در حالت هوشمند، یک واژه ممکن است در هر دو زبان معتبر باشد. برای متن دوزبانه، پیش‌نمایش را بررسی کن. اگر کادر نوشتن اجازهٔ خواندن متن را ندهد، از گزینهٔ «تبدیل دستی و آزمایش» در منوی برنامه استفاده کن.
 
@@ -47,6 +59,7 @@ Run these commands from the repository root in Windows PowerShell with .NET Fram
 .\tests\Check.exe
 .\tests\Check.exe --line-controls
 .\tests\Check.exe --compat
+.\tests\Check.exe --rich-test
 .\tests\Check.exe --keyboard
 .\tests\Check.exe --smart
 .\tests\Check.exe --smart-native

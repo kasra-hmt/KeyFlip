@@ -1,6 +1,6 @@
 # KeyFlip for Linux
 
-[Ubuntu / Debian](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.1/keyflip_1.4.1-1_all.deb) · [Portable archive](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.1/KeyFlip-Linux-1.4.1.tar.gz) · [Checksums](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.1/SHA256SUMS)
+[Ubuntu / Debian](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/keyflip_1.4.2-1_all.deb) · [Portable archive](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/KeyFlip-Linux-1.4.2.tar.gz) · [Checksums](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/SHA256SUMS)
 
 <div dir="rtl">
 
@@ -11,7 +11,7 @@
 </div>
 
 ```sh
-sudo apt install ./keyflip_1.4.1-1_all.deb
+sudo apt install ./keyflip_1.4.2-1_all.deb
 ```
 
 <div dir="rtl">
@@ -72,8 +72,8 @@ The archive includes the Python application, word lists and a GNOME extension zi
 
 ```sh
 sudo apt install python3 python3-gi gir1.2-gtk-3.0 gir1.2-atspi-2.0 at-spi2-core python3-xlib libx11-6 libxkbcommon0 xkb-data
-tar -xzf KeyFlip-Linux-1.4.1.tar.gz
-cd KeyFlip-Linux-1.4.1
+tar -xzf KeyFlip-Linux-1.4.2.tar.gz
+cd KeyFlip-Linux-1.4.2
 ./keyflip
 ```
 

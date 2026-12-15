@@ -71,8 +71,8 @@ private func pumpHotKey(_ field: FrontEditor) throws {
         if !events.isEmpty { break }
     }
     if events.isEmpty {
-        print("SKIP hardware event simulation rejected by host. Testing Carbon dispatch separately.")
-        guard KFTestEvent(1) else { throw EditProblem.failed }
+        print("FAIL macOS did not deliver the simulated F10. A Carbon-only test is insufficient.")
+        throw EditProblem.failed
     }
     guard events == [1], eventPID == field.pid, field.focused else { throw EditProblem.moved }
 }

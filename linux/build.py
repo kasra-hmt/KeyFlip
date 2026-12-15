@@ -10,7 +10,7 @@ import tempfile
 import zipfile
 
 HERE = Path(__file__).resolve().parent
-VERSION = "1.4.1"
+VERSION = "1.4.2"
 APP = f"KeyFlip-Linux-{VERSION}"
 EXT = "keyflip@kasra-hmt.github.io"
 DESKTOP = "io.github.kasra_hmt.KeyFlip.desktop"

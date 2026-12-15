@@ -24,14 +24,15 @@ def children(node):
             yield child
 
 
-def focused_field():
+def focused_field(target_pid=None):
     Atspi.init()
     Atspi.set_timeout(650, 1400)
     state = Atspi.StateType
     roots = []
     for app in children(Atspi.get_desktop(0)):
         try:
-            if app.get_process_id() == os.getpid():
+            pid = app.get_process_id()
+            if pid == os.getpid() or (target_pid is not None and pid != target_pid):
                 continue
             for window in children(app):
                 flags = window.get_state_set()
@@ -158,8 +159,8 @@ def selection(node):
     return None
 
 
-def capture(smart=False):
-    node = focused_field()
+def capture(smart=False, target_pid=None):
+    node = focused_field(target_pid)
     value = contents(node)
     caret = Atspi.Text.get_caret_offset(node)
     selected = selection(node)

@@ -16,22 +16,26 @@ echo "Testing on $(uname -m) / $(sw_vers -productVersion)"
 xcrun clang -fobjc-arc -DKEYFLIP_TESTS -c Bridge.m -o "$work/test.o"
 xcrun swiftc "${opts[@]}" -D KEYFLIP_TESTS "${sources[@]}" CoreTests.swift Integration.swift "$work/test.o" -o "$work/check"
 "$work/check" "$data" ../tests/KeyFlip-Test-30.html
+echo "Building app resources"
 xcrun swift Icon.swift "$work/Icon.iconset"
 iconutil -c icns "$work/Icon.iconset" -o "$app/Contents/Resources/KeyFlip.icns"
 for cpu in arm64 x86_64; do
     target="$cpu-apple-macos13.0"
+    echo "Compiling $target"
     xcrun clang -fobjc-arc -O2 -target "$target" -c Bridge.m -o "$work/$cpu.o"
     xcrun swiftc "${opts[@]}" -O -target "$target" "${sources[@]}" "$work/$cpu.o" -o "$work/KeyFlip-$cpu"
 done
 xcrun lipo -create "$work/KeyFlip-arm64" "$work/KeyFlip-x86_64" -output "$exe"
 xcrun lipo "$exe" -verify_arch arm64 x86_64
 xcrun lipo "$exe" -archs
+echo "Checking universal application and ad hoc signature"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --strict --verbose=2 "$app"
 "$exe" --self-check
 zipfile="$PWD/dist/KeyFlip-macOS-1.4.2.zip"
 ditto -c -k --norsrc --keepParent "$app" "$zipfile"
 ditto -x -k "$zipfile" "$work/unpacked"
+echo "Verifying the extracted application"
 codesign --verify --strict "$work/unpacked/KeyFlip.app"
 "$work/unpacked/KeyFlip.app/Contents/MacOS/KeyFlip" --self-check
 shasum -a 256 "$zipfile"

@@ -169,6 +169,20 @@ internal static class Check {
             box.Keys=0;
             Eq(ChatLine.Changed,box.Run(null),"unknown copy");
             Eq("0",box.Keys.ToString(),"no keys after unknown copy");
+            string input="ab"+nl+"R"+nl+"cd";
+            edit.Text=input;
+            edit.MaxLength=input.Length;
+            int at=2+nl.Length;
+            edit.Select(at,1);
+            foreach(bool standard in new[]{false,true}){
+                var map=new Layout(standard);
+                string rial=map.Convert(map.RialKey.ToString(),false);
+                Eq("False",Win.FitsReplacement(edit.Handle,at,at+1,rial).ToString(),"reject truncated Rial");
+            }
+            Eq(input,edit.Text,"capacity check preserves all text");
+            Eq("True",Win.FitsReplacement(edit.Handle,at,at+1,"ر").ToString(),"one character fits");
+            edit.MaxLength=input.Length+3;
+            Eq("True",Win.FitsReplacement(edit.Handle,at,at+1,"ریال").ToString(),"exact expanded limit");
         }
     }
     static void LineControls() {

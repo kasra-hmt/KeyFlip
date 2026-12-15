@@ -97,6 +97,19 @@ internal static class Win {
     }
     internal static bool At(IntPtr w,int a,int b){int x,y;return Range(w,out x,out y)&&x==a&&y==b;}
     internal static bool SetRange(IntPtr w,int a,int b){IntPtr r;return IntMsg(w,0xb1,(IntPtr)a,(IntPtr)b,2,350,out r)!=IntPtr.Zero&&At(w,a,b);}
+    internal const string TooLong="نتیجه از ظرفیت این کادر بیشتر است. متن اصلی حفظ شد.";
+    internal static bool FitsReplacement(IntPtr w,int a,int b,string value){
+        // A single key (R or $) may expand to four letters. EM_REPLACESEL can
+        // silently truncate the result after deleting the complete selection.
+        long limit=unchecked((uint)Query(w,0xd5,0)); // EM_GETLIMITTEXT
+        int size=Query(w,14,0);
+        if(a<0||b<a||size<b)return false;
+        if((long)size-(b-a)+value.Length<=limit)return true;
+        if(!Rich(w)||Class(w).Equals("RichEdit",StringComparison.OrdinalIgnoreCase))return false;
+        // Rich Edit 2+ indexes CRLF as one character, unlike WM_GETTEXT.
+        int count=ReadEdit(w).Replace("\r\n","\n").Length;
+        return count>=b&&(long)count-(b-a)+value.Replace("\r\n","\n").Length<=limit;
+    }
     // Wrapped display rows abut. A gap between successive rows is a real line delimiter.
     internal static bool CaretLine(IntPtr w,int caret,out int a,out int b) {
         a=b=caret;

@@ -70,7 +70,42 @@ def click(label):
     sleep(0.45)
 
 
+def focus_change():
+    # Dispatch the keypress now, switch windows before the delayed callback,
+    # then run the main loop. No scheduler timing guesses are needed.
+    tracker = Keyboard()
+    root = server.screen().root
+    windows = [root.create_window(0, 0, 10, 10, 0, X.CopyFromParent) for _ in range(2)]
+    calls = []
+    try:
+        for window in windows:
+            window.map()
+        assert not tracker.grab(calls.append)
+        code = server.keysym_to_keycode(XK.XK_F10)
+        for change in (True, False):
+            windows[0].set_input_focus(X.RevertToParent, X.CurrentTime)
+            for event in (X.KeyPress, X.KeyRelease):
+                xtest.fake_input(server, event, code)
+            server.sync()
+            tracker.conn.sync()
+            tracker.events()
+            if change:
+                windows[1].set_input_focus(X.RevertToParent, X.CurrentTime)
+                server.sync()
+            loop = GLib.MainLoop()
+            GLib.timeout_add(350, loop.quit)
+            loop.run()
+            assert calls == ([] if change else [False])
+    finally:
+        tracker.close()
+        for window in windows:
+            window.destroy()
+        server.sync()
+    print("PASS F10 cancelled on window change and delivered on stable focus")
+
+
 def tests(program):
+    focus_change()
     with process([*program, "--background"]) as app:
         sleep(0.75)
         assert app.poll() is None
@@ -133,7 +168,15 @@ def tests(program):
             else:
                 raise AssertionError("Expected stale draft rejection")
     with field("entry"):
-        result = sp.run([*program, "--shell-flip"], timeout=5, capture_output=True, check=True)
+        draft = wait(capture)
+        try:
+            capture(target_pid=os.getpid())
+        except Unavailable:
+            assert contents(draft.node) == draft.text
+        else:
+            raise AssertionError("Wrong GNOME target accepted")
+        result = sp.run([*program, "--shell-flip", "--target-pid", str(draft.node.get_process_id())],
+                        timeout=5, capture_output=True, check=True)
         assert result.stdout.strip() == b"ir"
         assert capture().text == "hi سلام and more"
         print("PASS one-shot command and GNOME destination reply")

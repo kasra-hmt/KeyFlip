@@ -35,6 +35,10 @@ export default class KeyFlipExtension extends Extension {
         const persian = source => ['ir', 'ir+winkeys'].includes(source?.id);
         const fa = persian(active) ? active : Object.values(manager.inputSources).find(persian);
         const args = [program, smart ? '--smart' : '--shell-flip'];
+        // The helper may start after the user has switched to another app.
+        const pid = window.get_pid?.();
+        if (Number.isInteger(pid) && pid > 0)
+            args.push('--target-pid', String(pid));
         if (fa?.id === 'ir+winkeys')
             args.push('--winkeys');
         if (persian(active))

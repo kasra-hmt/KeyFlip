@@ -87,6 +87,7 @@ internal sealed class SmartDraft {
         if(target.Native){
             if(Win.ReadEdit(target.Field)!=full||!Whole&&!Win.At(target.Field,a,b))return Changed;
             var map=Offsets(full,rich);
+            if(!Win.FitsReplacement(target.Field,map[rawStart],map[rawEnd],output))return Win.TooLong;
             if(!rich){
                 if(!target.Same()||!Win.SetRange(target.Field,map[rawStart],map[rawEnd])||!Win.Replace(target.Field,output))return Changed;
                 string expected=full.Substring(0,rawStart)+output+full.Substring(rawEnd);

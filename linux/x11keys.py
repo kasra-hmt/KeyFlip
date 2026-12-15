@@ -43,6 +43,12 @@ class Keyboard:
             return state[0]
         return -1
 
+    def focus(self):
+        window = self.conn.get_input_focus().focus
+        if window == X.PointerRoot:
+            return self.root.query_pointer().child
+        return window
+
     def info(self):
         items = self.layouts()
         group = self.group()
@@ -117,7 +123,8 @@ class Keyboard:
                     self.held.add(ev.detail)
                     if monotonic() - self.last > 0.3:
                         self.last = monotonic()
-                        GLib.timeout_add(45, self.invoke, self.bindings[key])
+                        # Do not let a quick window switch redirect the delayed hotkey.
+                        GLib.timeout_add(45, self.invoke, self.bindings[key], self.focus())
             elif ev.type == X.KeyRelease and ev.detail in self.held and ev.detail not in self.releasing:
                 self.releasing[ev.detail] = GLib.timeout_add(25, self.release, ev.detail)
         return True
@@ -127,9 +134,10 @@ class Keyboard:
         self.held.discard(code)
         return False
 
-    def invoke(self, smart):
+    def invoke(self, smart, focus):
         # Glib can run nested event loops while the review dialog is open.
-        self.callback(smart)
+        if focus and focus == self.focus():
+            self.callback(smart)
         return False
 
     def close(self):

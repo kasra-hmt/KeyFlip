@@ -240,6 +240,7 @@ internal static class ActionEngine {
             if(t.Native) {
                 int nowA,nowB;
                 if(!Win.Range(t.Field,out nowA,out nowB)||a!=nowA||b!=nowB)return "محدودهٔ انتخاب عوض شد.";
+                if(!Win.FitsReplacement(t.Field,a,b,value))return Win.TooLong;
                 bool rich=Win.Rich(t.Field);
                 if(rich&&allowClipboard&&clip==null){
                     // Some applications keep a nonportable clipboard. Native edits still work there.

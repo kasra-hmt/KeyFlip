@@ -24,9 +24,10 @@ def tick():
 
 
 class Paste:
-    def __init__(self, keyboard):
+    def __init__(self, keyboard, focus=None):
+        self.keyboard = keyboard
         self.conn = keyboard.conn
-        self.focus = self.conn.get_input_focus().focus
+        self.focus = keyboard.focus() if focus is None else focus
         self.atom = self.conn.intern_atom("CLIPBOARD")
 
     def owner(self):
@@ -43,7 +44,7 @@ class Paste:
         node = draft.node
         node.clear_cache()
         flags = node.get_state_set()
-        if (self.conn.get_input_focus().focus != self.focus or not self.focus
+        if (self.keyboard.focus() != self.focus or not self.focus
                 or node.get_role() in (Atspi.Role.TERMINAL, Atspi.Role.PASSWORD_TEXT)
                 or not flags.contains(Atspi.StateType.FOCUSED)
                 or not flags.contains(Atspi.StateType.EDITABLE) or contents(node) != draft.text):
@@ -51,7 +52,7 @@ class Paste:
 
     def chord(self, *names):
         codes = [self.conn.keysym_to_keycode(XK.string_to_keysym(n)) for n in names]
-        if (not all(codes) or self.pressed() or self.conn.get_input_focus().focus != self.focus):
+        if (not all(codes) or self.pressed() or self.keyboard.focus() != self.focus):
             raise Unavailable(CHANGED)
         for code in codes:
             xtest.fake_input(self.conn, X.KeyPress, code)
