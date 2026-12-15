@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+base=$(dirname "$(readlink -f "$0")")
+if [ -f "$base/keyflip.py" ]; then
+    exec /usr/bin/python3 -B "$base/keyflip.py" "$@"
+fi
+exec /usr/bin/python3 -B "$base/../share/keyflip/keyflip.py" "$@"

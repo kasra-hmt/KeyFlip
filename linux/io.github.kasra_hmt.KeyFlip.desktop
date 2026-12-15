@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=KeyFlip
+GenericName=Keyboard layout converter
+GenericName[fa]=اصلاح زبان کیبورد
+Comment=Fix Persian and English text typed with the wrong keyboard layout
+Comment[fa]=اصلاح متن تایپ شده با کیبورد فارسی یا انگلیسی اشتباه
+Exec=keyflip
+Icon=input-keyboard
+Terminal=false
+Categories=Utility;Accessibility;
+Keywords=Persian;English;Keyboard;Layout;
+StartupWMClass=Keyflip

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.keyflip" path="/org/gnome/shell/extensions/keyflip/">
+    <key name="keyflip-convert" type="as">
+      <default>['F10']</default>
+      <summary>Convert the selected text or current line</summary>
+    </key>
+    <key name="keyflip-review" type="as">
+      <default>['&lt;Control&gt;F10','&lt;Control&gt;&lt;Alt&gt;space']</default>
+      <summary>Review the selection or draft</summary>
+    </key>
+  </schema>
+</schemalist>

@@ -1,0 +1,50 @@
+"""KeyFlip for Linux. Command line can also run without a display."""
+import argparse
+import os
+import sys
+from keyflip_core import Layout
+
+
+def main():
+    parser = argparse.ArgumentParser(description="KeyFlip • Persian ↔ English")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--background", action="store_true", help="start hidden on X11")
+    modes.add_argument("--flip", action="store_true", help="convert selection or current line once")
+    modes.add_argument("--smart", action="store_true", help="review selection or draft once")
+    modes.add_argument("--stdin", action="store_true", help="convert standard input to standard output")
+    modes.add_argument("--shell-flip", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--from-fa", action="store_true", help="prefer Persian input for ties")
+    parser.add_argument("--winkeys", action="store_true", help="use Persian (Windows) instead of Persian")
+    parser.add_argument("--version", action="version", version="KeyFlip 1.4.0 • Linux")
+    args = parser.parse_args()
+    if args.stdin:
+        sys.stdout.write(Layout(args.winkeys).flip(sys.stdin.read(), args.from_fa)[0])
+        return 0
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    from gi.repository import Gtk, Gdk, GLib
+    GLib.set_prgname("keyflip")
+    if not Gtk.init_check()[0]:
+        sys.exit("Open KeyFlip in your Linux desktop session or use --stdin.")
+    from window import App, action, message
+    x11 = (os.environ.get("XDG_SESSION_TYPE", "").lower() != "wayland"
+           and "X11" in type(Gdk.Display.get_default()).__name__)
+    if args.flip or args.shell_flip or args.smart:
+        keyboard = None
+        try:
+            if x11 and not args.shell_flip:
+                from x11keys import Keyboard
+                keyboard = Keyboard()
+            return action(args.smart, keyboard, args)
+        except Exception as exc:
+            message(str(exc))
+            return 1
+        finally:
+            if keyboard:
+                keyboard.close()
+    return App(x11, args).run([])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,107 @@
+# KeyFlip for Linux
+
+[Ubuntu / Debian](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.0/keyflip_1.4.0-1_all.deb) · [Portable archive](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.0/KeyFlip-Linux-1.4.0.tar.gz) · [Checksums](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.0/SHA256SUMS)
+
+<div dir="rtl">
+
+## نصب روی اوبونتو و دبیان
+
+فایل <bdi>.deb</bdi> را دانلود کن. در همان پوشه ترمینال را باز کن و این فرمان را اجرا کن.
+
+</div>
+
+```sh
+sudo apt install ./keyflip_1.4.0-1_all.deb
+```
+
+<div dir="rtl">
+
+هر دو چیدمان <bdi>English (US)</bdi> و <bdi>Persian</bdi> را در تنظیمات کیبورد فعال کن. برای فهمیدن نوع نشست، <code dir="ltr">echo $XDG_SESSION_TYPE</code> را اجرا کن.
+
+### اگر خروجی x11 است
+
+برنامهٔ KeyFlip را از منوی برنامه‌ها باز کن. با «ادامه در پس‌زمینه» میان‌برها فعال می‌مانند. برای شروع خودکار در ورودهای بعدی، «اجرا هنگام ورود» را تیک بزن. برای باز کردن دوبارهٔ پنجره یا خروج، KeyFlip را از منو باز کن. اگر یک میان‌بر قبلاً در اختیار برنامهٔ دیگری باشد، KeyFlip نام آن را نشان می‌دهد.
+
+### اگر خروجی wayland است
+
+**در GNOME نسخه‌های ۴۵ تا ۵۰** افزونهٔ آزمایشی همراه بستهٔ نصب است. یک بار از حساب لینوکس خارج شو، دوباره وارد شو و افزونهٔ KeyFlip را در برنامهٔ Extensions یا با فرمان زیر فعال کن. با فعال بودن افزونه، برای میان‌برهای سراسری نیازی به باز ماندن پنجرهٔ KeyFlip نیست.
+
+</div>
+
+```sh
+gnome-extensions enable keyflip@kasra-hmt.github.io
+```
+
+<div dir="rtl">
+
+**در سایر محیط‌های Wayland**، از تنظیمات میان‌برهای محیط دسکتاپ، <bdi>F10</bdi> را به <code dir="ltr">keyflip --flip</code> و <bdi>Ctrl+F10</bdi> را به <code dir="ltr">keyflip --smart</code> وصل کن. در این حالت تغییر خودکار چیدمان سیستم پشتیبانی نمی‌شود. برای تبدیل دستی هم می‌توانی KeyFlip را باز کنی، متنت را در کادر بچسبانی و سپس نتیجه را کپی کنی.
+
+### امتحان کردن
+
+۱. در ویرایشگر متن ساده، با کیبورد انگلیسی <code dir="ltr">sghl o,f isjd</code> بنویس. بدون انتخاب متن <bdi>F10</bdi> بزن. همان خط باید به «سلام خوب هستی» تبدیل شود. در X11 و با افزونهٔ GNOME، اگر هر دو زبان موجود باشند، می‌توانی بعدش فارسی تایپ کنی.
+
+۲. فقط «اثممخ» را در بخشی از یک جمله انتخاب کن. <bdi>F10</bdi> آن را به <bdi>hello</bdi> تبدیل می‌کند. در تبدیل مستقیم، زبان از روی متن تشخیص داده می‌شود. در متن ترکیبی، کلمهٔ اشتباه را انتخاب کن یا از بررسی هوشمند کمک بگیر.
+
+۳. برای نوشتهٔ چندخطی، <bdi>Ctrl+F10</bdi> یا <bdi>Ctrl+Alt+Space</bdi> بزن. اگر بخشی را انتخاب کرده باشی فقط همان بخش بررسی می‌شود. در غیر این صورت تمام کادر بررسی می‌شود. تیک هر پیشنهاد را جداگانه عوض کن و نتیجه را در پیش‌نمایش ببین. «انصراف» متن را دست‌نخورده نگه می‌دارد. «اعمال تغییرها» فقط پیشنهادهای انتخاب‌شده را جایگزین می‌کند و زبان کیبورد را تغییر نمی‌دهد.
+
+### سازگاری و حریم خصوصی
+
+تبدیل و بررسی واژه‌ها روی دستگاه انجام می‌شود. برنامه از رابط دسترسی‌پذیری لینوکس <bdi>AT-SPI</bdi> برای خواندن و تغییر کادر فعال در زمان درخواست استفاده می‌کند. کلیدهای عادی ثبت نمی‌شوند. فقط دکمهٔ «کپی نتیجه» از کلیپ‌بورد استفاده می‌کند. برنامه در فیلدهای شناخته‌شدهٔ رمز و ترمینال تبدیل مستقیم انجام نمی‌دهد.
+
+بعضی مرورگرها، برنامه‌های چت و ویرایشگرهای قالب‌دار اجازهٔ تغییر متن از این راه را نمی‌دهند. در این موارد از پنجرهٔ تبدیل دستی استفاده کن. تغییر متن قالب‌دار می‌تواند قالب آن را عوض کند. بررسی هوشمند بر اساس واژه‌نامه است و ممکن است اسم‌ها یا کلمه‌های دوپهلو را اشتباه تشخیص دهد. پیش‌نمایش را قبل از تأیید بخوان.
+
+</div>
+
+## Desktop support
+
+| Desktop | Shortcut setup | Switch layout after F10 |
+| --- | --- | --- |
+| X11 | Run KeyFlip, optionally enable login startup | XKB groups for US and Persian |
+| GNOME Wayland 45–50 | Enable the bundled experimental extension after signing out and in | GNOME input sources through the extension |
+| Other Wayland desktops | Bind `keyflip --flip` and `keyflip --smart` in desktop settings | Manual |
+
+Use the **English (US)** and **Persian** layouts. The app reads physical key positions from the system XKB data. For **Persian (Windows)**, X11 and the extension detect `ir+winkeys`. Manual commands can use `--winkeys`. Apps need to expose focused, editable plain text via AT-SPI. The manual editor is available when an application does not support direct edits.
+
+## Portable build
+
+The archive includes the Python application, word lists and a GNOME extension zip. Install Python 3.9 or later, PyGObject, GTK 3 and AT-SPI 2 introspection bindings, the AT-SPI service, python-xlib, libX11, libxkbcommon and xkeyboard-config through your distribution. The launcher uses `/usr/bin/python3`. On Debian-based systems the dependencies are available with the following command.
+
+```sh
+sudo apt install python3 python3-gi gir1.2-gtk-3.0 gir1.2-atspi-2.0 at-spi2-core python3-xlib libx11-6 libxkbcommon0 xkb-data
+tar -xzf KeyFlip-Linux-1.4.0.tar.gz
+cd KeyFlip-Linux-1.4.0
+./keyflip
+```
+
+For GNOME Wayland with the portable build, keep the extracted folder in a permanent location and make `keyflip` available on the desktop session's PATH. From the extracted directory, run the following commands. Skip this step if you installed the Debian package.
+
+```sh
+mkdir -p "$HOME/.local/bin"
+ln -s "$PWD/keyflip" "$HOME/.local/bin/keyflip"
+gnome-extensions install ./KeyFlip-GNOME.zip
+```
+
+Sign out, sign in, then run `gnome-extensions enable keyflip@kasra-hmt.github.io`. Use `gnome-extensions disable keyflip@kasra-hmt.github.io` to turn off the shortcuts.
+
+## Build and verification
+
+From the repository root on Linux, run unit tests, then build with `dpkg-deb` and `glib-compile-schemas`. The output directory is `linux/dist`.
+
+```sh
+python3 linux/tests/test_core.py
+python3 linux/build.py
+printf 'sghl o,f isjd' | ./linux/keyflip --stdin
+```
+
+To exercise actual shortcuts and edits, install Xvfb, xauth, xdotool, x11-xkb-utils and dbus-run-session. Always run this test in an isolated virtual display and session bus. It types into fixture fields and changes the virtual keyboard layout.
+
+```sh
+xvfb-run -a -s '-screen 0 1280x820x24 -noreset -nolisten tcp' \
+  dbus-run-session -- env -u WAYLAND_DISPLAY -u AT_SPI_BUS_ADDRESS \
+  GDK_BACKEND=x11 XDG_SESSION_TYPE=x11 KEYFLIP_TEST_XVFB=1 \
+  python3 linux/tests/desktop.py
+```
+
+The desktop suite checks X11 shortcuts, typing after conversion, a 30-line mixed draft, cancellation, stale text, restricted fields and the destination reported to the GNOME helper. The GNOME Shell integration needs a separate live Wayland test.
+
+The original FrequencyWords lists and CC BY-SA 4.0 attribution are included in `data/ATTRIBUTION.txt`.

@@ -5,3 +5,4 @@
 *.ico binary
 data/en.txt -text
 data/fa.txt -text
+linux/** text eol=lf

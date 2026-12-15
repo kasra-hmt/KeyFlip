@@ -1,16 +1,20 @@
 # KeyFlip
 
-Fix text typed with the wrong Persian or English keyboard layout on Windows. Press **F10** to convert the selection or current line and continue typing in the corrected language.
+Fix text typed with the wrong Persian or English keyboard layout on Windows and Linux. Press **F10** to convert the selection or current line. Use **Ctrl+F10** to review individual words in a mixed draft.
 
-[Download KeyFlip.exe](https://github.com/kasra-hmt/KeyFlip/releases/latest/download/KeyFlip.exe) · [Release notes](https://github.com/kasra-hmt/KeyFlip/releases/latest) · [راهنمای فارسی](Readme-fa.txt)
+[Windows .exe](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.0/KeyFlip.exe) · [Ubuntu / Debian .deb](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.0/keyflip_1.4.0-1_all.deb) · [Linux .tar.gz](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.0/KeyFlip-Linux-1.4.0.tar.gz) · [Linux setup](linux/README.md)
 
 <div dir="rtl">
 
-## اصلاح متن فارسی و انگلیسی در ویندوز
+## اصلاح متن فارسی و انگلیسی در ویندوز و لینوکس
 
 اگر به‌جای «سلام خوب هستی» نوشته‌ای <code dir="ltr">sghl o,f isjd</code>، نشانگر را روی همان خط بگذار و <bdi>F10</bdi> بزن. KeyFlip متن را اصلاح می‌کند و کیبورد را روی فارسی می‌گذارد. برای تبدیل «اثممخ» به <bdi>hello</bdi> و ادامهٔ تایپ به انگلیسی هم همین کلید را بزن.
 
-### شروع
+### نصب در لینوکس
+
+در اوبونتو یا دبیان [بستهٔ نصب](https://github.com/kasra-hmt/KeyFlip/releases/download/linux-v1.4.0/keyflip_1.4.0-1_all.deb) را بگیر. در پوشهٔ دانلود فرمان <code dir="ltr">sudo apt install ./keyflip_1.4.0-1_all.deb</code> را اجرا کن. در X11 برنامه را از منو باز کن. در GNOME روی Wayland، پس از خروج و ورود دوباره، افزونهٔ KeyFlip را فعال کن. [راهنمای فارسی لینوکس و محدودیت‌ها](linux/README.md)
+
+### نصب در ویندوز
 
 در بخش <bdi>Releases</bdi> فایل <bdi>KeyFlip.exe</bdi> را بگیر و اجرا کن. آیکن برنامه کنار ساعت ویندوز ظاهر می‌شود. از منوی راست‌کلیک می‌توانی اجرای خودکار با ورود به ویندوز و نوع چیدمان فارسی را تنظیم کنی.
 
@@ -31,7 +35,7 @@ KeyFlip روی ویندوز ۱۰ و ۱۱ با <bdi>.NET Framework 4.8</bdi> اج
 
 </div>
 
-## Build and test
+## Build and test on Windows
 
 Run these commands from the repository root in Windows PowerShell with .NET Framework 4.8 installed. The build uses the Windows C# compiler and embeds both word lists in the executable.
 
