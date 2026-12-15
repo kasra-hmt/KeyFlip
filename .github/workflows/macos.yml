@@ -1,0 +1,32 @@
+name: macOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, macos-test]
+    paths:
+      - 'macos/**'
+      - 'data/**'
+      - 'linux/extra-*.txt'
+      - 'tests/KeyFlip-Test-30.html'
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build universal application and run tests
+        run: bash macos/build.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: KeyFlip-${{ matrix.os }}
+          path: macos/dist/*.zip
+          if-no-files-found: error
+          retention-days: 7
