@@ -2,6 +2,8 @@
 
 Fix text typed with the wrong Persian or English keyboard layout on Windows. Press **F10** to convert the selection or current line and continue typing in the corrected language.
 
+[Download KeyFlip.exe](https://github.com/kasra-hmt/KeyFlip/releases/latest/download/KeyFlip.exe) · [Release notes](https://github.com/kasra-hmt/KeyFlip/releases/latest) · [راهنمای فارسی](Readme-fa.txt)
+
 <div dir="rtl">
 
 ## اصلاح متن فارسی و انگلیسی در ویندوز
