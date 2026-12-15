@@ -1,0 +1,281 @@
+using System;
+using System.Text;
+using System.IO;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace KeyFlip {
+internal static class Check {
+    static int count,fail;
+    static void Eq(string expected,string actual,string message) {
+        count++;if(expected!=actual){fail++;Console.WriteLine("FAIL "+message+" (expected "+Codes(expected)+" got "+Codes(actual)+")");}
+    }
+    static string Codes(string s){var b=new StringBuilder();foreach(char c in s)b.Append(((int)c).ToString("X4")+" ");return b.ToString();}
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode)]static extern IntPtr LoadLibrary(string path);
+    [DllImport("kernel32.dll",CharSet=CharSet.Ansi,ExactSpelling=true)] static extern IntPtr GetProcAddress(IntPtr m,string s);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)] delegate IntPtr Descriptor();
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)]static extern IntPtr CreateWindowStation(string n,uint f,uint a,IntPtr sa);
+    [DllImport("user32.dll",SetLastError=true)]static extern bool SetProcessWindowStation(IntPtr h);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)]static extern IntPtr CreateDesktop(string n,IntPtr dev,IntPtr dm,uint f,uint a,IntPtr sa);
+    [DllImport("user32.dll",SetLastError=true)]static extern bool SetThreadDesktop(IntPtr h);
+    [DllImport("user32.dll",EntryPoint="GetUserObjectInformationW")]static extern bool ObjectFlags(IntPtr h,int index,[Out] int[] flags,uint bytes,out uint needed);
+    [DllImport("user32.dll")]static extern int CountClipboardFormats();
+    [DllImport("user32.dll")]static extern bool OpenClipboard(IntPtr w);
+    [DllImport("user32.dll")]static extern bool CloseClipboard();
+    [DllImport("user32.dll")]static extern uint EnumClipboardFormats(uint f);
+    [DllImport("user32.dll")]static extern IntPtr GetClipboardData(uint f);
+    [DllImport("kernel32.dll")]static extern UIntPtr GlobalSize(IntPtr h);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetClipboardFormatName(uint f,StringBuilder s,int n);
+    static bool EmptyTestClipboard(){
+        if(!OpenClipboard(IntPtr.Zero))return false;
+        try{uint f=0;while((f=EnumClipboardFormats(f))!=0){var b=new StringBuilder(160);GetClipboardFormatName(f,b,160);if(b.ToString()!="DataObject" && b.ToString()!="Ole Private Data")return false;}return true;}finally{CloseClipboard();}
+    }
+    [DllImport("user32.dll")]static extern IntPtr GetProcessWindowStation();
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="GetUserObjectInformationW")]static extern bool ObjectName(IntPtr h,int index,StringBuilder name,int bytes,out uint needed);
+    [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]struct Startup {public int cb;public string reserved,desktop,title;public int x,y,cx,cy,cols,rows,attrs,flags;public short show,cb2;public IntPtr res,inH,outH,errH;}
+    [StructLayout(LayoutKind.Sequential)]struct Proc {public IntPtr handle,thread;public uint pid,tid;}
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]static extern bool CreateProcess(string app,StringBuilder cmd,IntPtr psa,IntPtr tsa,bool inherit,uint flags,IntPtr env,string cwd,ref Startup si,out Proc pi);
+    [DllImport("kernel32.dll")]static extern uint WaitForSingleObject(IntPtr h,uint ms);
+    [DllImport("kernel32.dll")]static extern bool GetExitCodeProcess(IntPtr h,out uint code);
+    [DllImport("user32.dll")]static extern bool PostMessage(IntPtr w,int msg,IntPtr wp,IntPtr lp);
+    [DllImport("user32.dll")]static extern IntPtr SendMessageW(IntPtr w,int msg,IntPtr wp,IntPtr lp);
+    static void VerifyWindowsTables(bool standard){
+        string dll=standard?"kbdfar.dll":"kbdfa.dll";
+        IntPtr m=LoadLibrary(Path.Combine(Environment.SystemDirectory,dll));
+        if(m==IntPtr.Zero)throw new Exception("Missing "+dll);
+        var desc=(Descriptor)Marshal.GetDelegateForFunctionPointer(GetProcAddress(m,"KbdLayerDescriptor"),typeof(Descriptor));
+        IntPtr tables=desc(), table=Marshal.ReadIntPtr(tables,IntPtr.Size);
+        var layout=new Layout(standard);
+        string lo="`1234567890-=qwertyuiop[]asdfghjkl;'\\zxcvbnm,./";
+        string hi="~!@#$%^&*()_+QWERTYUIOP{}ASDFGHJKL:\"|ZXCVBNM<>?";
+        string vk="\u00c01234567890\u00bd\u00bbQWERTYUIOP\u00db\u00ddASDFGHJKL\u00ba\u00de\u00dcZXCVBNM\u00bc\u00be\u00bf";
+        int checkedKeys=0;
+        for(int ti=0;ti<40;ti++,table=IntPtr.Add(table,2*IntPtr.Size)){
+            IntPtr row=Marshal.ReadIntPtr(table);if(row==IntPtr.Zero)break;
+            int size=Marshal.ReadByte(table,IntPtr.Size+1);
+            while(Marshal.ReadByte(row)!=0) {
+                int key=Marshal.ReadByte(row),idx=vk.IndexOf((char)key);
+                if(idx>=0)for(int j=0;j<2;j++){
+                    char c=(char)Marshal.ReadInt16(row,2+2*j),source=j==0?lo[idx]:hi[idx];
+                    string expected=c.ToString();
+                    if(c==0xf002) {
+                        // KBDTABLES has 7 pointers (with bMaxVSC padded), then fLocaleFlags,
+                        // nLgMax, cbLgEntry and the naturally aligned pLigature.
+                        int flagOff=10*IntPtr.Size;
+                        int stride=Marshal.ReadByte(tables,flagOff+5), max=Marshal.ReadByte(tables,flagOff+4);
+                        int ptrOff=((flagOff+6+IntPtr.Size-1)/IntPtr.Size)*IntPtr.Size;
+                        IntPtr lig=Marshal.ReadIntPtr(tables,ptrOff);expected=null;
+                        for(int n=0;lig!=IntPtr.Zero && n<32 && Marshal.ReadByte(lig)!=0;n++,lig=IntPtr.Add(lig,stride)){
+                            if(Marshal.ReadByte(lig)==key && Marshal.ReadInt16(lig,2)==j){
+                                var sb=new StringBuilder();for(int k=0;k<max;k++){char ch=(char)Marshal.ReadInt16(lig,4+k*2);if(ch!=0xf000&&ch!=0)sb.Append(ch);}expected=sb.ToString();break;
+                            }
+                        }
+                        if(expected==null)throw new Exception("Ligature missing "+dll);
+                    }
+                    Eq(expected,layout.Convert(source.ToString(),false),dll+" "+source);
+                    checkedKeys++;
+                }
+                row=IntPtr.Add(row,size);
+            }
+        }
+        Eq("94",checkedKeys.ToString(),dll+" number of printable keys");
+    }
+    static void Examples() {
+        foreach(bool std in new[]{false,true}){
+            var m=new Layout(std);string a="sghl nkdh!\r\n;ghs\t🙂",p="سلام دنیا!\r\nکلاس\t🙂";
+            Eq(p,m.Convert(a,false),"multiline");Eq(a,m.Convert(p,true),"reverse");
+            Eq("hello world",m.Convert("اثممخ صخقمی",true),"English phrase");
+            Eq("سلام",m.Convert("sghl",m.FromPersian("sghl",true)),"auto English");Eq("sghl",m.Convert("سلام",m.FromPersian("سلام",false)),"auto Persian");
+            Eq("hello sghl",m.Convert("hello سلام",true),"existing Latin letters preserved");
+            Eq("آژ؟",m.Convert("HC?",false),"Shift");
+            Eq(std?"پ":"ئ",m.Convert("m",false),"variant");
+            Eq(std?"۱۲۳":"123",m.Convert("123",false),"digits");
+            Eq("",m.Convert("",true),"empty");
+            Eq("ک",m.Convert(";",m.FromPersian(";",true)),"punctuation-only English");
+            Eq("?",m.Convert("؟",m.FromPersian("؟",false)),"punctuation-only Persian");
+        }
+    }
+    static int Isolate(bool richOnly=false) {
+        IntPtr s=CreateWindowStation(null,0,0x12f,IntPtr.Zero);
+        if(s==IntPtr.Zero){Console.WriteLine("CreateWindowStation "+Marshal.GetLastWin32Error());return 2;}
+        var flags=new int[3];uint needed;
+        if(!ObjectFlags(s,1,flags,12,out needed)||(flags[2]&1)!=0){Console.WriteLine("Refusing to use an interactive window station.");return 2;}
+        if(!SetProcessWindowStation(s)){Console.WriteLine("SetProcessWindowStation "+Marshal.GetLastWin32Error());return 2;}
+        string desk="Private"+Guid.NewGuid().ToString("N");
+        IntPtr d=CreateDesktop(desk,IntPtr.Zero,IntPtr.Zero,0,0x000f01ff,IntPtr.Zero);
+        if(d==IntPtr.Zero){Console.WriteLine("CreateDesktop "+Marshal.GetLastWin32Error());return 2;}
+        var station=new StringBuilder(256);if(!ObjectName(s,2,station,512,out needed))return 2;
+        var si=new Startup();si.cb=Marshal.SizeOf(si);si.desktop=station+"\\"+desk;
+        string app=Process.GetCurrentProcess().MainModule.FileName;Proc pi;
+        if(!CreateProcess(app,new StringBuilder("\""+app+"\" "+(richOnly?"--rich-child":"--child")),IntPtr.Zero,IntPtr.Zero,true,0,IntPtr.Zero,null,ref si,out pi)){Console.WriteLine("CreateProcess "+Marshal.GetLastWin32Error());return 2;}
+        if(WaitForSingleObject(pi.handle,20000)!=0)return 3;uint code;GetExitCodeProcess(pi.handle,out code);return (int)code;
+    }
+    static void LineControls() {
+        Application.OleRequired(); // Rich Edit uses OLE when retaining content for undo.
+        foreach(bool rich in new[]{false,true}) using(var host=new Form())using(var edit=rich?(TextBoxBase)new RichTextBox():new TextBox()){
+            host.Controls.Add(edit);IntPtr hostWindow=host.Handle;
+            edit.Multiline=true;edit.WordWrap=true;edit.Size=new System.Drawing.Size(110,90);
+            string nl=rich?"\n":"\r\n";
+            string longLine="sghl nkdh sghl nkdh sghl nkdh sghl nkdh sghl nkdh sghl nkdh";
+            IntPtr created=edit.Handle;
+            edit.Text="a"+nl+longLine+nl+nl+"end"+nl; // seed a document in the editor
+            int s=1+nl.Length,e=s+longLine.Length,empty=e+nl.Length;
+            int[] carets={0,1,s,s+25,e,empty,empty+nl.Length+1,edit.TextLength};
+            int[] starts={0,0,s,s,s,empty,empty+nl.Length,edit.TextLength};
+            int[] ends={1,1,e,e,e,empty,empty+nl.Length+3,edit.TextLength};
+            for(int i=0;i<carets.Length;i++){edit.Select(carets[i],0);int a,b;
+                bool ok=Win.CaretLine(edit.Handle,carets[i],out a,out b);
+                Eq("True",ok.ToString(),"line resolution "+rich+"/"+i);
+                Eq(starts[i]+"/"+ends[i],a+"/"+b,"line bounds "+rich+"/"+i);
+                if(ok && a!=b && !rich){
+                    Win.SetRange(edit.Handle,a,b);
+                    var m=new Layout(false);string expectedSource=edit.Text.Substring(starts[i],ends[i]-starts[i]);
+                    Eq("True",Win.At(edit.Handle,starts[i],ends[i]).ToString(),"selection matches line "+rich+"/"+i);
+                    string original=edit.Text,converted=m.Convert(expectedSource,false);
+                    Win.Replace(edit.Handle,converted);Eq(original.Substring(0,starts[i])+converted+original.Substring(ends[i]),edit.Text,"replace preserves adjacent lines "+rich+"/"+i);
+                    edit.Undo();
+                    Eq(original,edit.Text,"undo restores line "+rich+"/"+i);
+                    if(edit.Text!=original)edit.Text=original;
+                }
+            }
+        }
+    }
+    // Exercise UI Automation ranges against a real provider, without relying on desktop focus.
+    static void AccessibilityLines(){
+        using(var form=new Form())using(var edit=new TextBox()){
+            form.ShowInTaskbar=false;form.Opacity=0;form.StartPosition=FormStartPosition.Manual;form.Location=new System.Drawing.Point(-2500,-2500);
+            edit.Multiline=true;edit.WordWrap=true;edit.Width=100;edit.Height=100;form.Controls.Add(edit);
+            form.Shown+=(s,e)=>form.BeginInvoke((Action)(async()=>{
+                try {
+                    string longLine="sghl nkdh sghl nkdh sghl nkdh sghl nkdh";edit.Text="prev\r\n"+longLine+"\r\n\r\nسلام\r\n";
+                    int end=6+longLine.Length;IntPtr field=edit.Handle;
+                    int[] pos={6,13,end,end+2,end+4,end+6,edit.TextLength};
+                    string[] expected={longLine,longLine,longLine,"","سلام","سلام",""};
+                    for(int i=0;i<pos.Length;i++){
+                        edit.Select(pos[i],0);
+                        var line=await Task.Run(()=>Selection.Inspect(field).CurrentLine());
+                        Eq("",line.Stop??"","UIA supported "+i);
+                        Eq(expected[i],line.Text??"(null)","UIA resolved line "+i);
+                        if(line.Stop==null&&line.Text!=""){
+                            await Task.Run(()=>line.Range.Select());
+                            Eq(expected[i],edit.SelectedText,"UIA selected range "+i);
+                        }
+                    }
+                }catch(Exception ex){Console.WriteLine(ex);fail++;}
+                finally{form.Close();}
+            }));
+            Application.Run(form);
+        }
+    }
+    static void WindowsChecks() {
+        LineControls();
+        using(var h=new HotWindow(false))using(var field=new TextBox()){field.Multiline=true;field.Text="first sghl last";
+            field.Select(6,4);int a,b;Win.Range(field.Handle,out a,out b);
+            Eq("6/10",a+"/"+b,"real EDIT selection");
+            Win.Replace(field.Handle,new Layout(false).Convert(field.SelectedText,false));Eq("first سلام last",field.Text,"native selected-only replacement");
+            field.Undo();Eq("first sghl last",field.Text,"native undo");
+            int hits=0;h.Pressed+=()=>hits++;PostMessage(h.Handle,0x312,(IntPtr)1,IntPtr.Zero);Application.DoEvents();Eq("1",hits.ToString(),"F10 message route");
+            var d=new DataObject();d.SetData(DataFormats.UnicodeText,"previous");d.SetData(DataFormats.Rtf,"{\\rtf1 previous}");Clipboard.SetDataObject(d,true);
+            using(var clip=new Clip(h.Handle)){uint? own=null;clip.Publish("سلام",clip.Baseline,ref own);Eq("سلام",Clipboard.GetText(),"clipboard transfer");clip.Restore(own.Value);Eq("previous",Clipboard.GetText(),"restore text");Eq("{\\rtf1 previous}",(string)Clipboard.GetData(DataFormats.Rtf),"restore RTF");}
+            using(var clip=new Clip(h.Handle)){uint? own=null;clip.Publish("temp",clip.Baseline,ref own);Clipboard.SetText("new copy");clip.Restore(own.Value);Eq("new copy",Clipboard.GetText(),"respect newer copy");}
+            Clipboard.Clear(); using(var clip=new Clip(h.Handle)){uint? own=null;clip.Publish("temp",clip.Baseline,ref own);clip.Restore(own.Value);Eq("False",Clipboard.ContainsText().ToString(),"restore empty");}
+            using(var form=new Form()){
+                form.Controls.Add(field);field.Dock=DockStyle.Fill;
+                form.Shown+=(s,e)=>form.BeginInvoke((Action)(async ()=>{
+                    try{
+                        form.Activate();field.Focus();field.Text="first sghl last";field.Select(6,4);await Task.Delay(60);
+                        var t=new Target();
+                        if(!t.Same() || t.Field!=field.Handle){Console.WriteLine("No foreground focus on this noninteractive desktop; skipping full hotkey handler.");return;}
+                        string msg=await ActionEngine.Run(h.Handle,t);
+                        Eq("",msg??"","full handler status");Eq("first سلام last",field.Text,"full selected edit");
+                        field.Select(6,4);msg=await ActionEngine.Run(h.Handle,new Target());
+                        Eq("",msg??"","reverse handler status");Eq("first sghl last",field.Text,"full reverse");
+                        field.Text="before\r\nsghl\r\nafter";field.Select(9,0);msg=await ActionEngine.Run(h.Handle,new Target());Eq("before\r\nسلام\r\nafter",field.Text,"no selection converts line");Eq("",msg??"","line status");
+                    }catch(Exception ex){Console.WriteLine(ex);fail++;}
+                    finally{form.Close();}
+                }));
+                Application.Run(form);
+            }
+        }
+    }
+    [STAThread] public static int Main(string[] args) {
+        Console.OutputEncoding=Encoding.UTF8;
+        if(args.Length==1&&args[0]=="--keyboard")return KeyboardChecks.SelectionRules();
+        if(args.Length==1&&args[0]=="--keyboard-window")return KeyboardChecks.Run(false);
+        if(args.Length==1&&args[0]=="--keyboard-installed")return KeyboardChecks.Run(true);
+        if(args.Length==1&&args[0]=="--keyboard-interactive")return KeyboardChecks.Run(true,true);
+        if(args.Length>0&&args[0]=="--smart")return SmartChecks.Run();
+        if(args.Length>0&&args[0]=="--smart-native")return SmartChecks.Native();
+        if(args.Length==3&&args[0]=="--smart-provider")return LiveComposer.Test(uint.Parse(args[1]),args[2],true,true);
+        if(args.Length>0&&args[0]=="--chat-bridge")return ChromiumBridge.Test();
+        if(args.Length==3&&(args[0]=="--chat-win"||args[0]=="--chat-uia"))return LiveComposer.Test(uint.Parse(args[1]),args[2],args[0]=="--chat-uia");
+        if(args.Length>0&&args[0]=="--line-controls"){LineControls();Console.WriteLine(count+" native line checks; "+fail+" failures.");return fail==0?0:1;}
+        if(args.Length>0&&args[0]=="--accessibility-lines"){AccessibilityLines();Console.WriteLine(count+" accessibility checks; "+fail+" failures.");return fail==0?0:1;}
+        if(args.Length>0&&args[0]=="--rich-test")return Isolate(true);
+        if(args.Length>0&&(args[0]=="--rich-child"||args[0]=="--rich-local")){
+            var flags=new int[3];uint needed;
+            if(args[0]=="--rich-child"&&(!ObjectFlags(GetProcessWindowStation(),1,flags,12,out needed)||(flags[2]&1)!=0))return 2;
+            using(var h=new HotWindow(false))using(var edit=new RichTextBox()){
+                foreach(string s in new[]{"sghl","a","اثممخ"}){
+                    string pattern="before\n"+s+"\nafter";
+                    edit.Text=pattern;edit.Select(8,0);int a,b;
+                    if(!Win.CaretLine(edit.Handle,8,out a,out b)||!Win.SetRange(edit.Handle,a,b))return 2;
+                    string value=new Layout(false).Convert(s,s=="اثممخ");
+                    using(var clip=new Clip(h.Handle)){uint? owned=null;try{clip.Publish(value,clip.Baseline,ref owned);Win.Paste(edit.Handle);}finally{if(owned.HasValue)clip.Restore(owned.Value);}}
+                    Eq("before\n"+value+"\nafter",edit.Text,"Rich Edit pasted line");edit.Undo();Eq(pattern,edit.Text,"Rich Edit single undo");
+                }
+            }
+            Console.WriteLine(count+" Rich Edit checks; "+fail+" failures.");return fail==0?0:1;
+        }
+        if(args.Length>0 && (args[0]=="--focus-test"||args[0]=="--fixture")){
+            bool fixture=args[0]=="--fixture";
+            using(var h=new HotWindow(false))using(var form=new Form())using(var edit=new TextBox()){
+                form.Text="KeyFlip • Windows selection test";form.StartPosition=FormStartPosition.CenterScreen;form.TopMost=true;
+                if(fixture){form.Opacity=0;form.ShowInTaskbar=false;form.TopMost=false;}
+                edit.Dock=DockStyle.Fill;edit.Multiline=true;edit.Text="first sghl last";form.Controls.Add(edit);
+                var done=new TaskCompletionSource<string>();
+                h.Pressed+=async ()=>{
+                    var target=fixture?new Target(edit):new Target();
+                    if(!target.Same()||target.Field!=edit.Handle){done.TrySetResult("Test window does not have focus");return;}
+                    try{done.TrySetResult(await ActionEngine.Run(h.Handle,target,false));}catch(Exception ex){done.TrySetResult(ex.ToString());}
+                };
+                form.Shown+=(s,e)=>form.BeginInvoke((Action)(async ()=>{
+                    try{
+                        form.Activate();edit.Focus();await Task.Delay(180);
+                        string wrapped=string.Join(" ",new string[]{"sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl"});
+                        string[] inputs={"first sghl last","first سلام last","one\r\nsghl\r\nthree","one\r\nاثممخ\r\nthree","sghl\r\nnext","prev\r\nsghl","prev\r\n\r\nnext","prev\r\n","", "pre\r\n"+wrapped+"\r\npost","AA sghl\r\nnkdh BB","solo"};
+                        string[] outputs={"first سلام last","first sghl last","one\r\nسلام\r\nthree","one\r\nhello\r\nthree","سلام\r\nnext","prev\r\nسلام","prev\r\n\r\nnext","prev\r\n","","pre\r\n"+wrapped.Replace("sghl","سلام")+"\r\npost","AA سلام\r\nدنیا BB","سخمخ"};
+                        int[] offsets={6,6,7,5,4,10,6,6,0,31,3,2},lens={4,4,0,0,0,0,0,0,0,0,10,0};
+                        edit.Width=125;edit.WordWrap=true;
+                        for(int i=0;i<inputs.Length;i++){
+                            if(!fixture&&Win.GetForegroundWindow()!=form.Handle){Console.WriteLine("Test window lost focus. Aborted.");fail++;break;}
+                            edit.Multiline=i!=inputs.Length-1;edit.Text=inputs[i];edit.Focus();
+                            edit.Select(offsets[i],lens[i]); done=new TaskCompletionSource<string>();
+                            PostMessage(h.Handle,0x312,(IntPtr)1,IntPtr.Zero);
+                            if(await Task.WhenAny(done.Task,Task.Delay(4000))!=done.Task){Console.WriteLine("Timeout in handler");fail++;break;}
+                            string msg=await done.Task;
+                            Eq("",msg??"","handler response "+i);
+                            Eq(outputs[i],edit.Text,"edit "+i);
+                            if(inputs[i]!=outputs[i]){edit.Undo();Eq(inputs[i],edit.Text,"undo "+i);}
+                        }
+                    }finally{form.Close();}
+                }));
+                Application.Run(form);
+            }
+            Console.WriteLine(count+" live-window checks; "+fail+" failures.");return fail==0?0:1;
+        }
+        if(args.Length>0 && args[0]=="--hotkey"){using(var h=new HotWindow())Console.WriteLine("F10 registered on the current desktop.");return 0;}
+        if(args.Length>0 && args[0]=="--windows")return Isolate();
+        if(args.Length>0 && args[0]=="--child") {
+            var flags=new int[3];uint needed;
+            if(!ObjectFlags(GetProcessWindowStation(),1,flags,12,out needed)||(flags[2]&1)!=0){Console.WriteLine("Not an isolated station");return 2;}
+            if(!EmptyTestClipboard()){Console.WriteLine("Existing non-test data, skipping");return 2;}
+            WindowsChecks();
+        }else {VerifyWindowsTables(false);VerifyWindowsTables(true);Examples();}
+        Console.WriteLine(count+" checks; "+fail+" failures.");return fail==0?0:1;
+    }
+}
+}

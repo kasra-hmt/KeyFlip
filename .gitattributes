@@ -1,0 +1,7 @@
+* text=auto
+*.cmd text eol=crlf
+*.cs text eol=crlf
+*.md text eol=lf
+*.ico binary
+data/en.txt -text
+data/fa.txt -text

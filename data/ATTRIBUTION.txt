@@ -1,0 +1,15 @@
+Word frequency data used by KeyFlip
+
+The English and Persian frequency lists are from FrequencyWords by Hermit Dave.
+The 2018 lists were compiled from the OPUS OpenSubtitles2018 corpus.
+The two files are distributed unchanged, also as embedded resources in KeyFlip.exe.
+Source files and license notice:
+https://github.com/hermitdave/FrequencyWords
+https://github.com/hermitdave/FrequencyWords/blob/master/content/2018/en/en_50k.txt
+https://github.com/hermitdave/FrequencyWords/blob/master/content/2018/fa/fa_50k.txt
+https://opus.nlpl.eu/OpenSubtitles.php
+
+The frequency data is licensed under Creative Commons Attribution-ShareAlike 4.0 International.
+https://creativecommons.org/licenses/by-sa/4.0/
+At runtime KeyFlip normalizes spelling variants and adds its own small vocabulary of common computing and chat terms.
+No affiliation with or endorsement by the data authors is implied.

@@ -1,0 +1,256 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Automation;
+using System.Windows.Automation.Text;
+
+namespace KeyFlip {
+internal sealed class Selection {
+    internal string Text,Stop;
+    internal bool Collapsed, CanAutoLine, EditableFocus, BrowserProvider,PatternIsEditor;
+    internal TextPattern Pattern;
+    internal AutomationElement Element;
+    internal TextPatternRange Range;
+    const int Limit=2000000;
+    internal static readonly char[] Breaks={'\r','\n','\v','\u0085','\u2028','\u2029'};
+    internal const string NeedSelection="این برنامه محدودهٔ خط را مشخص نکرد. بخش اشتباه را انتخاب کن و F10 را بزن.";
+    internal static Selection Inspect() {return Inspect(IntPtr.Zero);}
+    internal static Selection Inspect(IntPtr nativeField) {
+        try{return InspectElement(nativeField==IntPtr.Zero?AutomationElement.FocusedElement:AutomationElement.FromHandle(nativeField));}
+        catch(System.Runtime.InteropServices.COMException){return new Selection();}
+        catch(ElementNotAvailableException){return new Selection();}
+    }
+    internal static Selection InspectElement(AutomationElement focused) {
+        var s=new Selection();
+        try {
+            var e=focused;
+            s.Element=e;
+            for(int i=0;i<5 && e!=null;i++,e=TreeWalker.ControlViewWalker.GetParent(e)) {
+                if(e.Current.IsPassword){s.Stop="این کادر برای رمز عبور است.";return s;}
+                if(e.Current.ControlType==ControlType.Window||e==AutomationElement.RootElement)break;
+                object obj;
+                bool edit=e.Current.ControlType==ControlType.Edit;
+                if(i==0)s.BrowserProvider=string.Equals(e.Current.FrameworkId,"Chrome",StringComparison.OrdinalIgnoreCase);
+                if(s.BrowserProvider){
+                    var role=AutomationProperty.LookupById(30101);
+                    string aria=role==null?null:e.GetCurrentPropertyValue(role,true) as string;
+                    string cls=" "+(e.Current.ClassName??"")+" ";
+                    edit=edit||aria=="textbox"||aria=="searchbox"||cls.Contains(" ProseMirror ")||cls.Contains(" ql-editor ");
+                    if(!edit&&e.TryGetCurrentPattern(ValuePattern.Pattern,out obj)&&!((ValuePattern)obj).Current.IsReadOnly)edit=true;
+                }
+                if(edit){
+                    if(e.TryGetCurrentPattern(ValuePattern.Pattern,out obj)&&((ValuePattern)obj).Current.IsReadOnly){s.Stop="این کادر فقط خواندنی است.";return s;}
+                    s.EditableFocus=true;
+                }
+                if(!e.TryGetCurrentPattern(TextPattern.Pattern,out obj))continue;
+                var p=(TextPattern)obj;
+                if(p.SupportedTextSelection==SupportedTextSelection.None)continue;
+                var ranges=p.GetSelection();
+                if(ranges.Length==0&&s.EditableFocus)return s;
+                if(ranges.Length!=1){s.Stop="یک بخش پیوسته از متن را انتخاب کن.";return s;}
+                var r=ranges[0];
+                var readOnly=r.GetAttributeValue(TextPattern.IsReadOnlyAttribute);
+                if(object.Equals(readOnly,true)){
+                    s.Stop="این متن فقط خواندنی است. تبدیل دستی از منوی کنار ساعت در دسترس است.";return s;
+                }
+                s.Range=r;
+                s.Pattern=p;
+                s.PatternIsEditor=edit;
+                s.Collapsed=r.CompareEndpoints(TextPatternRangeEndpoint.Start,r,TextPatternRangeEndpoint.End)==0;
+                s.CanAutoLine=object.Equals(readOnly,false)||e.Current.ControlType==ControlType.Edit;
+                s.Text=r.GetText(Limit+1);
+                if(s.Text!=null && s.Text.Length>Limit)s.Stop="انتخاب خیلی بزرگ است. آن را در چند بخش تبدیل کن.";
+                return s;
+            }
+        }catch(System.Runtime.InteropServices.COMException){}catch(ElementNotAvailableException){}catch(InvalidOperationException){}catch(UnauthorizedAccessException){}
+        return s;
+    }
+    internal bool SameElement(Selection b){try{return b!=null&&b.Stop==null&&Element!=null&&b.Element!=null&&Automation.Compare(Element,b.Element);}catch(Exception){return false;}}
+    internal bool FocusStillHere(){
+        try{var e=AutomationElement.FocusedElement;return Element!=null&&e!=null&&!e.Current.IsPassword&&Automation.Compare(Element,e);}
+        catch(Exception){return false;}
+    }
+    internal ChatHint GetChatHint(){
+        var hint=new ChatHint();
+        if(!Collapsed||Range==null)return hint;
+        try {
+            object v;
+            // Only inspect the value of the focused edit, never the outer browser document.
+            if(Element.Current.ControlType==ControlType.Edit&&Element.TryGetCurrentPattern(ValuePattern.Pattern,out v)){
+                string text=((ValuePattern)v).Current.Value;
+                if(!string.IsNullOrEmpty(text)&&text.Length<=Limit&&text.IndexOfAny(Breaks)<0)hint.Whole=text;
+            }
+        }catch(Exception){}
+        try{
+            var start=TextPatternRangeEndpoint.Start;var end=TextPatternRangeEndpoint.End;
+            var block=Range.Clone();block.ExpandToEnclosingUnit(TextUnit.Paragraph);
+            if(block.CompareEndpoints(start,Range,start)>0||block.CompareEndpoints(end,Range,end)<0)return hint;
+            var l=block.Clone();l.MoveEndpointByRange(end,Range,start);
+            var r=block.Clone();r.MoveEndpointByRange(start,Range,end);
+            string left=l.GetText(Limit+1),right=r.GetText(Limit+1);
+            if(left==null||right==null||left.Length+right.Length>Limit)return hint;
+            int j=right.IndexOfAny(Breaks);hint.Left=left.Substring(left.LastIndexOfAny(Breaks)+1);hint.Right=j<0?right:right.Substring(0,j);
+        }catch(Exception){}
+        return hint;
+    }
+    internal bool Same(Selection other) {
+        try{
+            if(Element!=null && (other.Element==null||!Automation.Compare(Element,other.Element)))return false;
+            return other.Stop==null && (Range==null || other.Range!=null && Range.Compare(other.Range) && Text==other.Text);
+        }catch(Exception){return false;}
+    }
+    // Work on cloned ranges until the user's current caret is checked again.
+    // Providers can promote Paragraph to Document. Clip both sides at real separators.
+    internal Selection CurrentLine(){
+        var result=new Selection{Element=Element,Stop=NeedSelection};
+        if(!Collapsed||!CanAutoLine||Range==null)return result;
+        var start=TextPatternRangeEndpoint.Start;var end=TextPatternRangeEndpoint.End;
+        var block=Range.Clone();block.ExpandToEnclosingUnit(TextUnit.Paragraph);
+        if(block.CompareEndpoints(start,Range,start)>0||block.CompareEndpoints(end,Range,end)<0)return result;
+        var left=block.Clone();left.MoveEndpointByRange(end,Range,start);
+        var right=block.Clone();right.MoveEndpointByRange(start,Range,end);
+        string l=left.GetText(Limit+1),r=right.GetText(Limit+1);
+        if(l==null||r==null||l.Length>Limit||r.Length>Limit)return result;
+        int li=l.LastIndexOfAny(Breaks),ri=r.IndexOfAny(Breaks);
+        string prefix=l.Substring(li+1),suffix=ri<0?r:r.Substring(0,ri);
+        if(prefix.Length+suffix.Length>Limit)return result;
+        var line=Range.Clone();
+        if(prefix.Length!=0){
+            var p=li<0?left:left.FindText(prefix,true,false);
+            if(p==null||p.CompareEndpoints(end,Range,start)!=0)return result;
+            line.MoveEndpointByRange(start,p,start);
+        }
+        if(suffix.Length!=0){
+            var p=ri<0?right:right.FindText(suffix,false,false);
+            if(p==null||p.CompareEndpoints(start,Range,end)!=0)return result;
+            line.MoveEndpointByRange(end,p,end);
+        }
+        string text=prefix+suffix;
+        if(line.GetText(Limit+1)!=text||object.Equals(line.GetAttributeValue(TextPattern.IsReadOnlyAttribute),true))return result;
+        result.Range=line;result.Text=text;result.Stop=null;return result;
+    }
+}
+internal static class ActionEngine {
+    static int probing;
+    static async Task<T> Probe<T>(Func<T> query) {
+        if(Interlocked.CompareExchange(ref probing,1,0)!=0)throw new InvalidOperationException("کادر نوشتن هنوز پاسخ نداده است. دوباره امتحان کن یا از تبدیل دستی استفاده کن.");
+        var job=Task.Run(()=>{try{return query();}finally{Interlocked.Exchange(ref probing,0);}});
+        if(await Task.WhenAny(job,Task.Delay(3500))!=job)throw new InvalidOperationException("پاسخ کادر نوشتن طول کشید. دوباره امتحان کن یا از تبدیل دستی استفاده کن.");
+        return await job;
+    }
+    internal static async Task<string> Run(IntPtr w,Target t,bool allowClipboard=true) {
+        if(!t.Same()||t.IsShell())return "یک کادر نوشتن متن را انتخاب کن.";
+        int a=0,b=0,caret=-1;
+        if(t.Native) {
+            if((Win.GetWindowLongW(t.Field,-16)&(0x20|0x800))!=0)return "این کادر رمز عبور یا فقط خواندنی است.";
+            if(!Win.Range(t.Field,out a,out b))return Selection.NeedSelection;
+            if(a==b){
+                caret=a;
+                if(!Win.CaretLine(t.Field,caret,out a,out b))return Selection.NeedSelection;
+                if(a==b)return null;
+                if(!t.Same()||Win.Modifiers()||!Win.At(t.Field,caret,caret)||!Win.SetRange(t.Field,a,b))return Selection.NeedSelection;
+            }
+        }
+        try {return await ConvertRange(w,t,allowClipboard,a,b,caret>=0);}
+        finally {
+            // On a no-op or failure, undo only our own temporary selection.
+            if(caret>=0&&t.Same()&&Win.At(t.Field,a,b))Win.SetRange(t.Field,caret,caret);
+        }
+    }
+    static async Task<string> ConvertRange(IntPtr w,Target t,bool allowClipboard,int a,int b,bool nativeAuto) {
+        Func<Selection> inspect=()=>Selection.Inspect(t.Native?t.Field:IntPtr.Zero);
+        Selection pre=await Probe(inspect);
+        if(pre.Stop!=null)return pre.Stop;
+        if(!t.Same())return "پنجره عوض شد. متن را دوباره انتخاب کن.";
+        if(!t.Native && allowClipboard && (pre.BrowserProvider||t.Chromium()) &&
+                (pre.EditableFocus||pre.CanAutoLine)){
+            var hint=new ChatHint();
+            if(pre.Collapsed){var q=Task.Run((Func<ChatHint>)pre.GetChatHint);if(await Task.WhenAny(q,Task.Delay(900))==q)hint=await q;}
+            using(var port=new WindowsChat(w,t,pre)){
+                var map=new Layout(Options.Standard(t.HKL));bool fa=KeyboardLanguage.IsPersian(t.HKL);
+                if(pre.Range!=null&&!pre.Collapsed){
+                    string s=await port.Read();if(string.IsNullOrEmpty(s))return ChatLine.Changed;
+                    return await ChatLine.ConvertSelection(port, s, map, fa);
+                }
+                return await ChatLine.Run(port,hint,true,map,fa);
+            }
+        }
+        Selection caret=null;
+        if(!t.Native&&pre.Collapsed){
+            caret=pre;
+            pre=await Probe(caret.CurrentLine);
+            if(pre.Stop!=null)return pre.Stop;
+            if(string.IsNullOrEmpty(pre.Text))return null;
+        }
+        string selected=pre.Text;
+        Clip clip=null; uint? owned=null;
+        try{
+            if(string.IsNullOrEmpty(selected)) {
+                if(!allowClipboard)return "Clipboard fallback disabled for this test.";
+                // Custom editors without a UI Automation text provider: accept only a fresh copy from the target.
+                clip=new Clip(w);
+                if(!t.Same()||!(t.Native?Win.CopySelection(t.Field):Win.Chord('C')))return "دسترسی به کادر نوشتن ممکن نشد.";
+                for(int i=0;i<80;i++) {
+                    await Task.Delay(18);
+                    if(Clip.GetClipboardSequenceNumber()!=clip.Baseline){
+                        uint v;bool line;selected=clip.ReadCopy(t,out v,out line);
+                        if(v!=0)owned=v;
+                        if(line || !t.Native && selected!=null && (selected.EndsWith("\r")||selected.EndsWith("\n")))
+                            return "انتخاب متن قابل تأیید نبود. متن را بدون خط خالی انتهایی انتخاب کن.";
+                        if(v!=0||!t.Same())break;
+                    }
+                    if(!t.Same())break;
+                }
+                if(string.IsNullOrEmpty(selected))return "متن انتخاب‌شده پیدا نشد. در این برنامه می‌توانی از تبدیل دستی استفاده کنی.";
+            }
+            if(nativeAuto && selected.IndexOfAny(Selection.Breaks)>=0)return Selection.NeedSelection;
+            var layout=new Layout(Options.Standard(t.HKL));
+            bool fromPersian=layout.FromPersian(selected,KeyboardLanguage.IsPersian(t.HKL));
+            string value=layout.Convert(selected,fromPersian);
+            if(value==selected)return null;
+            if(!t.Same())return "پنجره عوض شد. متن دست‌نخورده ماند.";
+            if(pre.Element!=null) {
+                bool same=await Probe(()=>(caret??pre).Same(inspect()));
+                if(!same)return "انتخاب عوض شد. دوباره F10 را بزن.";
+            }
+            if(!t.Same()||Win.Modifiers())return "انتخاب عوض شد. دوباره F10 را بزن.";
+            if(t.Native) {
+                int nowA,nowB;
+                if(!Win.Range(t.Field,out nowA,out nowB)||a!=nowA||b!=nowB)return "محدودهٔ انتخاب عوض شد.";
+                bool rich=Win.Rich(t.Field);
+                if(rich&&allowClipboard&&clip==null){
+                    // Some applications keep a nonportable clipboard. Native edits still work there.
+                    try{clip=new Clip(w);}catch(InvalidOperationException){}
+                }
+                if(rich&&allowClipboard&&clip!=null){
+                    clip.Publish(value,owned??clip.Baseline,ref owned);
+                    if(!t.Same()||!Win.At(t.Field,a,b)||Clip.GetClipboardOwner()!=w||Clip.GetClipboardSequenceNumber()!=owned||!Win.Paste(t.Field))return "ویندوز اجازهٔ جایگزینی متن را نداد.";
+                }else if(!t.Same()||!Win.At(t.Field,a,b)||!Win.Replace(t.Field,value))return "ویندوز اجازهٔ جایگزینی متن را نداد.";
+                int start, end;
+                if (!Win.Range(t.Field, out start, out end) || start != end || start <= a)
+                    return "جایگزینی متن تأیید نشد. زبان کیبورد را بررسی کن.";
+                return await KeyboardLanguage.AfterEdit(t, fromPersian, layout.Standard);
+            }else{
+                if(!allowClipboard)return "Clipboard paste disabled for this test.";
+                if(clip==null)clip=new Clip(w);
+                if(!t.Same())return "پنجره عوض شد. متن دست‌نخورده ماند.";
+                if(caret!=null){
+                    bool autoSelected=await Task.Run(()=>{
+                        if(!caret.Same(Selection.Inspect())||!t.Same()||Win.Modifiers())return false;
+                        pre.Range.Select();return true;
+                    });
+                    if(!autoSelected||!await Probe(()=>pre.Same(Selection.Inspect()))||!t.Same())return Selection.NeedSelection;
+                }
+                clip.Publish(value,owned??clip.Baseline,ref owned);
+                if(!t.Same()||Clip.GetClipboardSequenceNumber()!=owned||Clip.GetClipboardOwner()!=w||!Win.Chord('V'))return "امکان چسباندن متن به انتخاب قبلی نبود.";
+                var hold = Task.Delay(1200);
+                string message = await KeyboardLanguage.AfterPaste(t, pre, fromPersian, layout.Standard);
+                await hold;
+                return message;
+            }
+        } finally {
+            if(clip!=null) {try{if(owned.HasValue)clip.Restore(owned.Value);}finally{clip.Dispose();}}
+        }
+    }
+}
+}

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>KeyFlip | آزمون ۳۰ خطی</title>
+<style>*{box-sizing:border-box}body{margin:0 auto;width:min(860px,96%);padding:24px;color:#21332d;background:#f5f7f5;font:16px/1.7 "Segoe UI",Tahoma,sans-serif}h1{font-size:24px;margin:0}p{margin:4px 0 12px}output{display:block;color:#115e4a;font-weight:600}#editor{margin:12px 0;background:white;min-height:180px;max-height:58vh;overflow:auto;border:1px solid #aebcb5;border-radius:8px;padding:12px 16px;white-space:pre-wrap;unicode-bidi:plaintext}#editor:focus{outline:2px solid #397f69}button{font:inherit;padding:5px 12px;cursor:pointer}</style>
+<h1>آزمون اصلاح هوشمند KeyFlip</h1>
+<p>داخل متن کلیک کن، Ctrl+F10 را بزن و در پنجرهٔ KeyFlip «اعمال تغییرها» را انتخاب کن.</p>
+<output id="score" aria-live="polite"></output>
+<div id="editor" class="tiptap ProseMirror" dir="auto" contenteditable="true" aria-label="متن آزمایشی KeyFlip" spellcheck="false"></div>
+<button id="restart">شروع دوبارهٔ آزمون</button>
+<script>
+const source="امروز اولین جلسهٔ کلاس زبان بود.\nWe met in a small room near the library.\nروی تخته دو ستون برای فارسی و انگلیسی کشیدیم.\nدر ستون انگلیسی، برای «سلام» نوشتم اثممخ.\nThe teacher asked us to read each word aloud.\nنفر کنار من کلمهٔ hello را با صدای بلند خواند.\nبعد نوبت به نوشتن یک گفت‌وگوی کوتاه رسید.\nI wrote the first line and passed the paper to Sara.\nسارا گفت وقتی وارد اتاق شدی، اول به همه sghl کن.\nThat little detail made the conversation sound natural.\nتا اینجا هر دو از نتیجه راضی بودیم.\nWe took a short break and opened the window.\nبعد از زنگ تفریح به ;ghs برگشتیم.\nThis time we worked together on a postcard.\nروی کارت، نقشهٔ کوچکی از جهان کشیده بودیم.\nزیر نقشه جا برای یک جملهٔ انگلیسی بود.\nI wanted to say that the world is a beautiful place.\nThere are so many places in the صخقمی to see.\nسارا گفت همین جمله برای روی کارت خوب است.\nWe left the other side blank for a message.\nبعد قرار شد هر کس آرزوی خودش را بنویسد.\nMine was to take a long trip with an old friend.\nنوشتم دوست دارم یک روز دور nkdh سفر کنم.\nSara wanted to see the sea in winter.\nکارت‌ها را کنار پنجره چیدیم و از آن‌ها عکس گرفتیم.\nThe light was soft and the pictures came out well.\nبه نظرم عکس دسته‌جمعی از همه بهتر بود و نورش هم o,f بود.\nBefore we left, I wrote the word سلام under the photo.\nپایین صفحه هم نوشتم که جلسهٔ بعد یک دفتر تازه بیاورم.\nI closed my notebook and went home.";
+const corrections=[[4,'اثممخ','hello'],[9,'sghl','سلام'],[13,';ghs','کلاس'],[18,'صخقمی','world'],[23,'nkdh','دنیا'],[27,'o,f','خوب']];
+const editor=document.getElementById('editor'),score=document.getElementById('score');
+const rows=source.split('\n'),expected=rows.slice();
+for(const [line,old,word] of corrections)expected[line-1]=expected[line-1].replace(old,word);
+function compare(){
+ const actual=editor.innerText.replace(/\r\n?/g,'\n').split('\n');
+ if(actual.join('\n')===expected.join('\n')){score.textContent='۶ از ۶ واژه درست شد. هر ۳۰ خط با متن مورد انتظار یکسان است.';return;}
+ const count=corrections.filter(([line])=>actual[line-1]===expected[line-1]).length;
+ const unexpected=actual.length!==rows.length||actual.some((row,i)=>row!==rows[i]&&row!==expected[i]);
+ score.textContent=new Intl.NumberFormat('fa').format(count)+' از ۶ واژه در جای درست اصلاح شده است.'+(unexpected?' در بخش‌های دیگر هم تغییر دیده شد.':'');
+}
+function reset(){
+ editor.replaceChildren(...rows.map(text=>{const el=document.createElement('div');el.dir='auto';el.textContent=text;return el}));
+ editor.focus();const range=document.createRange();range.selectNodeContents(editor);range.collapse(false);
+ const selection=getSelection();selection.removeAllRanges();selection.addRange(range);compare();
+}
+editor.addEventListener('input',compare);new MutationObserver(compare).observe(editor,{subtree:true,characterData:true,childList:true});
+document.getElementById('restart').onclick=reset;reset();
+</script></html>

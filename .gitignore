@@ -1,0 +1,9 @@
+/KeyFlip.exe
+/tests/Check.exe
+*.pdb
+*.user
+.vs/
+bin/
+obj/
+Thumbs.db
+Desktop.ini
