@@ -10,11 +10,11 @@ mkdir -p "$data" "$app/Contents/MacOS" "$work/Icon.iconset" dist
 cp Info.plist "$app/Contents/"
 plutil -lint Info.plist
 cp ../data/{fa,en,ATTRIBUTION}.txt ../linux/extra-{fa,en}.txt "$data/"
-sources=(Core.swift Editing.swift App.swift main.swift)
+sources=(Core.swift Editing.swift Update.swift App.swift main.swift)
 opts=(-swift-version 5 -import-objc-header Bridge.h -framework AppKit -framework Carbon -framework ApplicationServices -framework ServiceManagement)
 echo "Testing on $(uname -m) / $(sw_vers -productVersion)"
 xcrun clang -fobjc-arc -DKEYFLIP_TESTS -c Bridge.m -o "$work/test.o"
-xcrun swiftc "${opts[@]}" -D KEYFLIP_TESTS "${sources[@]}" CoreTests.swift Integration.swift "$work/test.o" -o "$work/check"
+xcrun swiftc "${opts[@]}" -D KEYFLIP_TESTS "${sources[@]}" CoreTests.swift UpdateTests.swift Integration.swift "$work/test.o" -o "$work/check"
 "$work/check" "$data" ../tests/KeyFlip-Test-30.html
 echo "Building app resources"
 xcrun swift Icon.swift "$work/Icon.iconset"
@@ -32,10 +32,17 @@ echo "Checking universal application and ad hoc signature"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --strict --verbose=2 "$app"
 "$exe" --self-check
-zipfile="$PWD/dist/KeyFlip-macOS-1.4.2.zip"
+zipfile="$PWD/dist/KeyFlip-macOS-1.4.7.zip"
 ditto -c -k --norsrc --keepParent "$app" "$zipfile"
 ditto -x -k "$zipfile" "$work/unpacked"
 echo "Verifying the extracted application"
 codesign --verify --strict "$work/unpacked/KeyFlip.app"
 "$work/unpacked/KeyFlip.app/Contents/MacOS/KeyFlip" --self-check
+# Give the updater test the same parent bundle identifier as a running KeyFlip.
+probe="$work/parent/KeyFlip.app"
+mkdir -p "$probe/Contents/MacOS"
+cp Info.plist "$probe/Contents/"
+cp "$work/check" "$probe/Contents/MacOS/KeyFlip"
+codesign --force --sign - --timestamp=none "$probe"
+"$probe/Contents/MacOS/KeyFlip" --verify-update "$zipfile"
 shasum -a 256 "$zipfile"

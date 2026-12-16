@@ -1,6 +1,11 @@
 #import "Bridge.h"
 #import <AppKit/AppKit.h>
 #import <Carbon/Carbon.h>
+#include <stdio.h>
+
+bool KFSwapAppBundles(NSString *current, NSString *incoming) {
+    return renamex_np(current.fileSystemRepresentation, incoming.fileSystemRepresentation, RENAME_SWAP) == 0;
+}
 
 static EventHandlerRef handler;
 static EventHotKeyRef keys[3];

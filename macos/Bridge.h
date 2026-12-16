@@ -12,4 +12,5 @@ NSDictionary<NSString *, NSString *> *KFKeyboardMapping(void);
 bool KFPersianActive(void);
 bool KFSwitch(bool persian);
 bool KFSendPaste(void);
+bool KFSwapAppBundles(NSString *current, NSString *incoming);
 NS_ASSUME_NONNULL_END

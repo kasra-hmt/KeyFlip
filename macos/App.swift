@@ -96,17 +96,29 @@ final class KeyFlipApp: NSObject, NSApplicationDelegate {
     private var manualWindow: NSWindow?
     private weak var editor: NSTextView?
     private var lastShortcut: TimeInterval = 0
+    private var checking = false
+    private var installing = false
+    private var shortcutMask: Int32 = 0
+    private let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+
+    private func registerKeys() {
+        shortcutMask = KFInstall { command, pid in
+            KeyFlipApp.shared.handle(command != 1, pid: pid)
+        }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let id = Bundle.main.bundleIdentifier ?? "io.github.kasra-hmt.KeyFlip"
-        if NSRunningApplication.runningApplications(withBundleIdentifier: id).count > 1 {
+        if MacRestart.requested {
+            guard NSRunningApplication(processIdentifier: getppid())?.bundleIdentifier == id
+            else { exit(1) }
+        } else if NSRunningApplication.runningApplications(withBundleIdentifier: id).count > 1 {
             showNotice("KeyFlip در نوار منوی مک فعال است.")
             NSApp.terminate(nil)
             return
         }
-        let status = KFInstall { command, pid in
-            KeyFlipApp.shared.handle(command != 1, pid: pid)
-        }
+        registerKeys()
+        let status = shortcutMask
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.image = NSImage(systemSymbolName: "arrow.left.arrow.right.square",
                                      accessibilityDescription: "KeyFlip")
@@ -118,12 +130,13 @@ final class KeyFlipApp: NSObject, NSApplicationDelegate {
             choice.target = self
             return choice
         }
-        _ = add("KeyFlip 1.4.2   •   فارسی و English")
+        _ = add("KeyFlip \(version)   •   فارسی و English")
         _ = add("F10    تبدیل انتخاب یا خط جاری")
         _ = add("Control+F10    بررسی هوشمند")
         menu.addItem(.separator())
         _ = add("تبدیل دستی و آزمایش…", #selector(openEditor))
         _ = add("بررسی دسترسی مک…", #selector(access))
+        _ = add("بررسی به‌روزرسانی…", #selector(checkUpdate(_:)))
         let auto = add("اجرا هنگام ورود", #selector(login(_:)))
         auto.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(.separator())
@@ -138,16 +151,86 @@ final class KeyFlipApp: NSObject, NSApplicationDelegate {
         let main = NSMenu()
         main.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit
         NSApp.mainMenu = main
+        if MacRestart.requested { MacRestart.reportReady(status) }
         let failed = ["F10", "Control+F10", "Control+Option+Space"].enumerated()
             .filter { status & (1 << $0.offset) == 0 }.map { $0.element }
-        if !failed.isEmpty {
+        if !failed.isEmpty && !MacRestart.requested {
             showNotice("این میان‌برها در اختیار مک یا برنامهٔ دیگری هستند\n" + failed.joined(separator: ", "))
         }
-        if !AXIsProcessTrusted() { access() }
+        if !MacRestart.requested && !AXIsProcessTrusted() { access() }
     }
 
     func applicationWillTerminate(_ notification: Notification) { KFRemove() }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        installing ? .terminateCancel : .terminateNow
+    }
     @objc private func quit() { NSApp.terminate(nil) }
+
+    @objc private func checkUpdate(_ sender: NSMenuItem) {
+        guard !checking, !busy else { return }
+        checking = true
+        let original = sender.title
+        sender.title = "در حال بررسی نسخهٔ جدید…"
+        Task { @MainActor in
+            defer {
+                sender.title = original
+                checking = false
+            }
+            do {
+                let update = try await MacUpdate.check()
+                guard update.isNewer(than: version) else {
+                    showNotice("نسخهٔ \(version) نصب است. نسخهٔ جدیدتری برای مک پیدا نشد.")
+                    return
+                }
+                let alert = NSAlert()
+                alert.messageText = "KeyFlip \(update.version)"
+                alert.informativeText = "نسخهٔ \(version) نصب است. نسخهٔ جدید را از GitHub بگیرم و برنامه را دوباره اجرا کنم؟"
+                alert.addButton(withTitle: "دانلود و نصب")
+                alert.addButton(withTitle: "فعلاً نه")
+                NSApp.activate(ignoringOtherApps: true)
+                guard alert.runModal() == .alertFirstButtonReturn else { return }
+                let stage = try MacStage(current: Bundle.main.bundleURL)
+                defer { stage.cleanUp() }
+                sender.title = "در حال دریافت و بررسی فایل…"
+                let bytes = try await update.download()
+                try await Task.detached(priority: .userInitiated) {
+                    try stage.prepare(update, bytes: bytes)
+                }.value
+                guard !busy, editor?.string.isEmpty != false, NSApp.modalWindow == nil else {
+                    showNotice("پیش از به‌روزرسانی، متن پنجرهٔ تبدیل دستی را ذخیره و پاک کن و بررسی واژه‌ها را ببند.")
+                    return
+                }
+                installing = true
+                busy = true
+                sender.title = "در حال راه‌اندازی نسخهٔ تازه…"
+                KFRemove()
+                let previous = shortcutMask
+                do {
+                    try await Task.detached(priority: .userInitiated) {
+                        try stage.replace(version: update.version) {
+                            MacRestart.launch($0, preserving: previous) != nil
+                        }
+                    }.value
+                } catch {
+                    registerKeys()
+                    installing = false
+                    busy = false
+                    throw error
+                }
+                stage.cleanUp()
+                installing = false
+                NSApp.terminate(nil)
+            } catch {
+                let alert = NSAlert()
+                alert.messageText = "به‌روزرسانی KeyFlip"
+                alert.informativeText = ((error as? UpdateProblem) ?? .unavailable).localizedDescription
+                alert.addButton(withTitle: "باشه")
+                alert.addButton(withTitle: "صفحهٔ دانلود در GitHub")
+                NSApp.activate(ignoringOtherApps: true)
+                if alert.runModal() == .alertSecondButtonReturn { NSWorkspace.shared.open(MacUpdate.releases) }
+            }
+        }
+    }
 
     @objc private func access() {
         if AXIsProcessTrusted() { showNotice("دسترسی لازم فعال است."); return }
@@ -214,6 +297,7 @@ final class KeyFlipApp: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openEditor() {
+        guard !installing else { return }
         if manualWindow == nil {
             let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 552, height: 350),
                                  styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
