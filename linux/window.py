@@ -1,5 +1,7 @@
 """GTK 3 desktop controls, manual editor and per-word review."""
 from pathlib import Path
+from threading import Thread
+import updates
 
 from gi.repository import Gtk, Gdk, GLib, Gio
 from keyflip_core import Layout, apply, scan, span
@@ -160,6 +162,8 @@ class App(Gtk.Application):
         self.keyboard = None
         self.busy = False
         self.icon = None
+        self.restart = False
+        self.updating = False
 
     def do_activate(self):
         if self.window:
@@ -181,8 +185,13 @@ class App(Gtk.Application):
         box = Gtk.Box(orientation=VERT, spacing=12, border_width=18)
         self.window.add(box)
         heading = Gtk.Label(xalign=1)
-        heading.set_markup("<big><b>KeyFlip</b>     فارسی  ↔  English</big>")
-        box.pack_start(heading, False, False, 0)
+        heading.set_markup(f"<big><b>KeyFlip</b></big>  {updates.VERSION}")
+        header = Gtk.Box(spacing=8)
+        self.update_button = button("بررسی به‌روزرسانی", self.check_update)
+        header.pack_start(self.update_button, False, False, 0)
+        header.pack_end(heading, False, False, 0)
+        box.pack_start(header, False, False, 0)
+        self.window.connect("delete-event", lambda *_: self.updating)
         hint = ("F10 برای تبدیل انتخاب یا خط جاری     •     Ctrl+F10 برای بررسی واژه‌ها"
                 if self.x11 else "برای میان‌برهای سراسری در GNOME افزونهٔ KeyFlip را فعال کن.")
         label = Gtk.Label(label=hint, xalign=1, wrap=True)
@@ -213,8 +222,54 @@ class App(Gtk.Application):
             message("این میان‌برها در دسترس نیستند\n" + ", ".join(failed), self.window)
 
     def hide(self, *args):
-        self.window.hide()
+        if not self.updating:
+            self.window.hide()
         return True
+
+    def update_status(self, text):
+        self.status.set_text(text)
+
+    def check_update(self):
+        if self.busy or self.updating:
+            return
+        if self.view.get_buffer().get_char_count():
+            self.update_status("برای حفظ نوشته‌ها، ابتدا متن را ذخیره و کادر را خالی کن.")
+            return
+        self.updating = self.busy = True
+        self.window.set_sensitive(False)
+        self.update_status("در حال بررسی نسخه‌های GitHub…")
+        Thread(target=self.update_worker, daemon=True).start()
+
+    def update_worker(self):
+        try:
+            release = updates.latest()
+            if not release:
+                GLib.idle_add(self.update_done, "نسخهٔ فعلی به‌روز است.", False)
+                return
+            GLib.idle_add(self.update_status, f"در حال دریافت و بررسی نسخهٔ {release.version}…")
+            data = release.download()
+            if updates.DEBIAN:
+                GLib.idle_add(self.update_status, "نصب را در پنجرهٔ مدیر بستهٔ سیستم تأیید کن.")
+                updates.debian(release, data)
+            else:
+                GLib.idle_add(self.update_status, "در حال نصب نسخهٔ قابل‌حمل…")
+                updates.portable(updates.ROOT, release, data)
+            GLib.idle_add(self.update_done, "نسخهٔ تازه نصب شد.", True)
+        except updates.UpdateError as exc:
+            GLib.idle_add(self.update_done, str(exc), False)
+        except PermissionError:
+            GLib.idle_add(self.update_done, "اجازهٔ نوشتن در پوشهٔ نصب وجود ندارد.", False)
+        except Exception:
+            GLib.idle_add(self.update_done, "به‌روزرسانی کامل نشد. اتصال به GitHub و پوشهٔ نصب را بررسی کن.", False)
+
+    def update_done(self, text, restart):
+        self.update_status(text)
+        self.restart = restart
+        if restart:
+            self.quit()
+        else:
+            self.window.set_sensitive(True)
+            self.updating = self.busy = False
 
     def autostart(self, check):
         try:

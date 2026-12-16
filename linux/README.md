@@ -1,8 +1,14 @@
 # KeyFlip for Linux
 
-[Ubuntu / Debian](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/keyflip_1.4.2-1_all.deb) · [Portable archive](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/KeyFlip-Linux-1.4.2.tar.gz) · [Checksums](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/SHA256SUMS)
+[Ubuntu / Debian](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.7/keyflip_1.4.7-1_all.deb) · [Portable archive](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.7/KeyFlip-Linux-1.4.7.tar.gz) · [Checksums](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.7/SHA256SUMS)
 
 <div dir="rtl">
+
+## به‌روزرسانی از داخل برنامه
+
+اگر نسخهٔ قدیمی داری، یک بار ۱٫۴٫۷ را از لینک بالا نصب کن. برای دریافت نسخه‌های بعدی، KeyFlip را باز کن. نوشتهٔ داخل کادر را جایی ذخیره و کادر را خالی کن. بالای پنجره **بررسی به‌روزرسانی** را بزن. اگر نسخهٔ پایدار جدیدی برای نوع نصب تو منتشر شده باشد، همان دکمه آن را دریافت و نصب می‌کند و برنامه دوباره باز می‌شود.
+
+در دبیان و اوبونتو ممکن است سیستم برای نصب بسته از تو اجازهٔ مدیر بخواهد. در نسخهٔ قابل‌حمل باید اجازهٔ نوشتن در پوشهٔ برنامه را داشته باشی. برای نصب نسخهٔ تازهٔ افزونهٔ گنوم در حالت قابل‌حمل، فایل <bdi>KeyFlip-GNOME.zip</bdi> را جداگانه نصب کن. بررسی نسخه فقط با زدن دکمه انجام می‌شود و متن کادر و کلیپ‌بورد به گیت‌هاب فرستاده نمی‌شوند.
 
 ## نصب روی اوبونتو و دبیان
 
@@ -11,7 +17,7 @@
 </div>
 
 ```sh
-sudo apt install ./keyflip_1.4.2-1_all.deb
+sudo apt install ./keyflip_1.4.7-1_all.deb
 ```
 
 <div dir="rtl">
@@ -72,8 +78,8 @@ The archive includes the Python application, word lists and a GNOME extension zi
 
 ```sh
 sudo apt install python3 python3-gi gir1.2-gtk-3.0 gir1.2-atspi-2.0 at-spi2-core python3-xlib libx11-6 libxkbcommon0 xkb-data
-tar -xzf KeyFlip-Linux-1.4.2.tar.gz
-cd KeyFlip-Linux-1.4.2
+tar -xzf KeyFlip-Linux-1.4.7.tar.gz
+cd KeyFlip-Linux-1.4.7
 ./keyflip
 ```
 
@@ -87,12 +93,19 @@ gnome-extensions install ./KeyFlip-GNOME.zip
 
 Sign out, sign in, then run `gnome-extensions enable keyflip@kasra-hmt.github.io`. Use `gnome-extensions disable keyflip@kasra-hmt.github.io` to turn off the shortcuts.
 
+## Checking for updates
+
+Starting with 1.4.7, click **بررسی به‌روزرسانی** with an empty editor to check, install and restart. Only this action contacts GitHub. It selects a stable release matching the installation type and checks the size and SHA-256 supplied by GitHub. This relies on the repository and GitHub account remaining trusted.
+
+The Debian package uses the system authentication dialog through `pkexec` and APT. The portable updater checks the new launcher before and after replacing program files in the original writable folder. It attempts to restore the previous files if the installation check fails. Install the bundled GNOME extension separately for portable installations. Source checkouts should be updated with Git.
+
 ## Build and verification
 
 From the repository root on Linux, run unit tests, then build with `dpkg-deb` and `glib-compile-schemas`. The output directory is `linux/dist`.
 
 ```sh
 python3 linux/tests/test_core.py
+python3 linux/tests/test_updates.py
 python3 linux/build.py
 printf 'sghl o,f isjd' | ./linux/keyflip --stdin
 ```
@@ -104,6 +117,9 @@ xvfb-run -a -s '-screen 0 1280x820x24 -noreset -nolisten tcp' \
   dbus-run-session -- env -u WAYLAND_DISPLAY -u AT_SPI_BUS_ADDRESS \
   GDK_BACKEND=x11 XDG_SESSION_TYPE=x11 KEYFLIP_TEST_XVFB=1 \
   python3 linux/tests/desktop.py
+xvfb-run -a dbus-run-session -- env -u WAYLAND_DISPLAY -u AT_SPI_BUS_ADDRESS \
+  GDK_BACKEND=x11 XDG_SESSION_TYPE=x11 KEYFLIP_TEST_XVFB=1 \
+  python3 linux/tests/update_packages.py
 ```
 
 The desktop suite checks X11 shortcuts, typing after conversion, a 30-line mixed draft, cancellation, stale text, restricted fields and the destination reported to the GNOME helper. The GNOME Shell integration needs a separate live Wayland test.

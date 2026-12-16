@@ -9,11 +9,17 @@ Windows 1.4.5 accounts for Caps Lock in direct conversion. For example, `SGHL O,
 | Platform | Download | Setup |
 |---|---|---|
 | Windows 10 and 11 | [KeyFlip.exe](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.6/KeyFlip.exe) | [Windows](Readme-fa.txt) |
-| macOS 13+ · Apple silicon and Intel | [KeyFlip.app in ZIP](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/KeyFlip-macOS-1.4.2.zip) | [macOS](macos/README.md) |
-| Ubuntu and Debian | [Debian package](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/keyflip_1.4.2-1_all.deb) | [X11 and Wayland](linux/README.md) |
-| Other Linux distributions | [Portable archive](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/KeyFlip-Linux-1.4.2.tar.gz) | [Dependencies](linux/README.md#portable-build) |
+| macOS 13+ · Apple silicon and Intel | [KeyFlip.app in ZIP](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.7/KeyFlip-macOS-1.4.7.zip) | [macOS](macos/README.md) |
+| Ubuntu and Debian | [Debian package](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.7/keyflip_1.4.7-1_all.deb) | [X11 and Wayland](linux/README.md) |
+| Other Linux distributions | [Portable archive](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.7/KeyFlip-Linux-1.4.7.tar.gz) | [Dependencies](linux/README.md#portable-build) |
 
-The Windows executable is unsigned and may trigger Microsoft SmartScreen. The Mac build is ad hoc signed and has not been notarized by Apple. The GNOME Wayland extension is experimental. Release notes and SHA-256 checksums are available for [Windows 1.4.6](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.6) and [macOS and Linux 1.4.2](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.2).
+The Windows executable is unsigned and may trigger Microsoft SmartScreen. The Mac build is ad hoc signed and has not been notarized by Apple. The GNOME Wayland extension is experimental. Release notes and SHA-256 checksums are available for [Windows 1.4.6](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.6) and [macOS and Linux 1.4.7](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.7).
+
+## Updating on macOS and Linux
+
+Install 1.4.7 manually once. On macOS, choose **بررسی به‌روزرسانی…** from the menu bar and confirm the installation. On Linux, clear the manual editor after saving your work and click **بررسی به‌روزرسانی** at the top of the window. This also installs the update if available. Debian and Ubuntu may ask for administrator approval. Portable installations need a writable folder.
+
+The check runs only on request. It looks for the newest stable package for your installation among the last 100 GitHub releases and verifies its size and SHA-256 against GitHub before installation. It sends no draft or clipboard content. KeyFlip restarts after installation. See the [Mac](macos/README.md) and [Linux](linux/README.md) guides for permissions and limitations.
 
 ## Updating on Windows
 
@@ -33,7 +39,7 @@ The check contacts GitHub only on request. It sends no draft or clipboard text. 
 
 ### نصب در لینوکس
 
-در اوبونتو یا دبیان [بستهٔ نصب](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/keyflip_1.4.2-1_all.deb) را بگیر. در پوشهٔ دانلود فرمان <code dir="ltr">sudo apt install ./keyflip_1.4.2-1_all.deb</code> را اجرا کن. در X11 برنامه را از منو باز کن. در GNOME روی Wayland، پس از خروج و ورود دوباره، افزونهٔ KeyFlip را فعال کن. [راهنمای فارسی لینوکس و محدودیت‌ها](linux/README.md)
+در اوبونتو یا دبیان [بستهٔ نصب](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.7/keyflip_1.4.7-1_all.deb) را بگیر. در پوشهٔ دانلود فرمان <code dir="ltr">sudo apt install ./keyflip_1.4.7-1_all.deb</code> را اجرا کن. در X11 برنامه را از منو باز کن. در GNOME روی Wayland، پس از خروج و ورود دوباره، افزونهٔ KeyFlip را فعال کن. [راهنمای فارسی لینوکس و محدودیت‌ها](linux/README.md)
 
 ### نصب در ویندوز
 
@@ -47,6 +53,10 @@ The check contacts GitHub only on request. It sends no draft or clipboard text. 
 - **Ctrl+Alt+J** در ویندوز فقط قسمت انتخاب‌شده را تبدیل می‌کند و سراغ کل خط نمی‌رود. اگر کلیپ‌بورد در دسترس باشد، نتیجه جای محتوای قبلی آن را می‌گیرد. اگر چسباندن خودکار انجام نشد، انتخاب را بررسی کن و **Ctrl+V** بزن.
 - **Ctrl+F10** یا **Ctrl+Alt+Space** واژه‌های مشکوک را در بخش انتخاب‌شده یا کل کادر نوشتن نشان می‌دهد. پیشنهادها را مرور کن و «اعمال تغییرها» را بزن.
 - در مک از **Control+F10** یا **Control+Option+Space** برای بررسی واژه‌ها استفاده کن.
+
+### به‌روزرسانی مک و لینوکس
+
+اگر نسخهٔ قدیمی داری، ابتدا نسخهٔ ۱٫۴٫۷ را یک بار دستی نصب کن. در مک از آیکون نوار منو **بررسی به‌روزرسانی…** را بزن و نصب را تأیید کن. در لینوکس بعد از ذخیره و پاک کردن متن کادر، بالای پنجره **بررسی به‌روزرسانی** را بزن. برنامه نسخهٔ پایدار مناسب دستگاهت را بررسی و در صورت وجود نسخهٔ تازه، نصب می‌کند و دوباره باز می‌شود. در اوبونتو و دبیان ممکن است سیستم اجازهٔ مدیر را بخواهد.
 
 ### به‌روزرسانی ویندوز
 

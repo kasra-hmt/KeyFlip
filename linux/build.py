@@ -8,13 +8,13 @@ import subprocess
 import tarfile
 import tempfile
 import zipfile
+from updates import VERSION
 
 HERE = Path(__file__).resolve().parent
-VERSION = "1.4.2"
 APP = f"KeyFlip-Linux-{VERSION}"
 EXT = "keyflip@kasra-hmt.github.io"
 DESKTOP = "io.github.kasra_hmt.KeyFlip.desktop"
-MODULES = ("keyflip.py", "editor.py", "window.py", "keyflip_core.py", "x11keys.py", "x11paste.py",
+MODULES = ("keyflip.py", "updates.py", "editor.py", "window.py", "keyflip_core.py", "x11keys.py", "x11paste.py",
            "extra-fa.txt", "extra-en.txt")
 CONTROL = """Package: keyflip
 Version: {version}-1
@@ -23,7 +23,7 @@ Section: utils
 Priority: optional
 Maintainer: KeyFlip <keyflip@localhost>
 Homepage: https://github.com/kasra-hmt/KeyFlip
-Depends: python3 (>= 3.9), python3-gi, gir1.2-gtk-3.0, gir1.2-atspi-2.0, at-spi2-core, python3-xlib, libx11-6, libxkbcommon0, xkb-data
+Depends: python3 (>= 3.9), python3-gi, gir1.2-gtk-3.0, gir1.2-atspi-2.0, at-spi2-core, python3-xlib, libx11-6, libxkbcommon0, xkb-data, ca-certificates, pkexec | policykit-1
 Description: Fix text typed with the wrong Persian or English keyboard layout
  Convert a selection or current line with F10 and review mixed text offline.
  Includes X11 shortcuts and an optional GNOME Shell extension for Wayland.

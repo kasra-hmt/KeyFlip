@@ -3,6 +3,7 @@ import argparse
 import os
 import sys
 from keyflip_core import Layout
+from updates import VERSION
 
 
 def main():
@@ -13,10 +14,11 @@ def main():
     modes.add_argument("--smart", action="store_true", help="review selection or draft once")
     modes.add_argument("--stdin", action="store_true", help="convert standard input to standard output")
     modes.add_argument("--shell-flip", action="store_true", help=argparse.SUPPRESS)
+    modes.add_argument("--self-check", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--target-pid", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--from-fa", action="store_true", help="prefer Persian input for ties")
     parser.add_argument("--winkeys", action="store_true", help="use Persian (Windows) instead of Persian")
-    parser.add_argument("--version", action="version", version="KeyFlip 1.4.2 • Linux")
+    parser.add_argument("--version", action="version", version=f"KeyFlip {VERSION} • Linux")
     args = parser.parse_args()
     if args.stdin:
         sys.stdout.write(Layout(args.winkeys).flip(sys.stdin.read(), args.from_fa)[0])
@@ -25,6 +27,11 @@ def main():
     gi.require_version("Gtk", "3.0")
     gi.require_version("Gdk", "3.0")
     from gi.repository import Gtk, Gdk, GLib
+    if args.self_check:
+        import window
+        import x11keys
+        from keyflip_core import scan
+        return 0 if Layout().flip("sghl")[0] == "سلام" and scan("sghl", Layout()) else 1
     GLib.set_prgname("keyflip")
     if not Gtk.init_check()[0]:
         sys.exit("Open KeyFlip in your Linux desktop session or use --stdin.")
@@ -44,7 +51,13 @@ def main():
         finally:
             if keyboard:
                 keyboard.close()
-    return App(x11, args).run([])
+    app = App(x11, args)
+    status = app.run([])
+    if app.restart:
+        # Release the old GTK application and X11 grabs before re-entering the launcher.
+        os.execv(sys.executable, [sys.executable, "-B", os.path.realpath(__file__),
+                                 *(a for a in sys.argv[1:] if a != "--background")])
+    return status
 
 
 if __name__ == "__main__":
