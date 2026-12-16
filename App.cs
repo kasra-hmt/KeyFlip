@@ -7,7 +7,7 @@ using System.Windows.Forms;
 [assembly:AssemblyTitle("KeyFlip")]
 [assembly:AssemblyProduct("KeyFlip")]
 [assembly:AssemblyDescription("Persian and US English keyboard layout converter for a selection or current line")]
-[assembly:AssemblyVersion("1.4.2.0")]
+[assembly:AssemblyVersion("1.4.3.0")]
 
 namespace KeyFlip {
 internal static class Program {
@@ -25,27 +25,36 @@ internal static class Program {
 internal sealed class HotWindow:NativeWindow,IDisposable {
     internal event Action Pressed;
     internal event Action SmartPressed;
-    internal bool SmartRegistered, AlternateRegistered, LineRegistered;
+    internal static readonly string[] Names={"F10","Ctrl+F10","Ctrl+Alt+Space","Ctrl+Alt+K"};
+    static readonly uint[] Mods={0x4000,0x4002,0x4003,0x4003},Keys={0x79,0x79,0x20,0x4b};
+    readonly bool fixture;
+    internal int Active { get; private set; }
+    internal int Disabled,LastId;
     internal HotWindow(bool register=true) {
         CreateHandle(new CreateParams{Caption="KeyFlip Hotkey",Parent=new IntPtr(-3)});
-        if(register){
-            LineRegistered=Win.RegisterHotKey(Handle,1,0x4000,0x79);
-            SmartRegistered=Win.RegisterHotKey(Handle,2,0x4002,0x79);
-            AlternateRegistered=Win.RegisterHotKey(Handle,3,0x4003,0x20);
+        fixture=!register;
+        if(register){Disabled=Options.DisabledKeys;RefreshKeys();}
+    }
+    internal void RefreshKeys(){
+        for(int i=0;i<Names.Length;i++){
+            int bit=1<<i;
+            if((Disabled&bit)!=0){
+                if((Active&bit)!=0&&Win.UnregisterHotKey(Handle,i+1))Active&=~bit;
+            }else if((Active&bit)==0&&Win.RegisterHotKey(Handle,i+1,Mods[i],Keys[i]))Active|=bit;
         }
     }
     protected override void WndProc(ref Message m){
         if(m.Msg==0x312){
             int id=m.WParam.ToInt32();
-            if(id==1&&Pressed!=null){Pressed();return;}
+            if(id<1||id>Names.Length||(!fixture&&(Active&(1<<(id-1)))==0))return;
+            LastId=id;
+            if((id==1||id==4)&&Pressed!=null){Pressed();return;}
             if((id==2||id==3)&&SmartPressed!=null){SmartPressed();return;}
         }
         base.WndProc(ref m);
     }
     public void Dispose(){if(Handle!=IntPtr.Zero){
-        if(AlternateRegistered)Win.UnregisterHotKey(Handle,3);
-        if(SmartRegistered)Win.UnregisterHotKey(Handle,2);
-        if(LineRegistered)Win.UnregisterHotKey(Handle,1);
+        for(int i=0;i<Names.Length;i++)if((Active&(1<<i))!=0)Win.UnregisterHotKey(Handle,i+1);
         DestroyHandle();
     }}
 }
@@ -55,25 +64,32 @@ internal sealed class Tray:ApplicationContext {
     readonly ContextMenuStrip menu;
     readonly Icon art;
     readonly ToolStripMenuItem start,exit,profiles;
+    readonly ToolStripMenuItem[] shortcuts=new ToolStripMenuItem[HotWindow.Names.Length];
+    readonly ToolStripMenuItem last=new ToolStripMenuItem("هنوز میان‌بری دریافت نشده"){Enabled=false};
+    readonly System.Windows.Forms.Timer retry=new System.Windows.Forms.Timer{Interval=15000};
     bool busy=false;
     Manual manual;
     internal Tray(){
         SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
         win=new HotWindow();win.Pressed+=OnHotkey;win.SmartPressed+=OnSmart;
         menu=new ContextMenuStrip{RightToLeft=RightToLeft.Yes,ShowImageMargin=false,ShowCheckMargin=true};
-        var title=new ToolStripMenuItem("KeyFlip 1.4.2"){Enabled=false};
+        var title=new ToolStripMenuItem("KeyFlip 1.4.3"){Enabled=false};
         menu.Items.Add(title);menu.Items.Add(new ToolStripSeparator());
+        foreach(int i in new[]{0,3,1,2}){
+            int bit=1<<i;
+            var item=shortcuts[i]=new ToolStripMenuItem();
+            item.Click+=(s,e)=>Safe(()=>{Options.DisabledKeys=win.Disabled^bit;win.Disabled^=bit;UpdateKeys();});
+            menu.Items.Add(item);
+        }
+        menu.Items.Add(last);menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("تبدیل دستی و آزمایش…",null,(s,e)=>ManualWindow());
         menu.Items.Add("آزمایش اصلاح هوشمند…",null,(s,e)=>{ManualWindow();manual.SmartMode();});
-        menu.Items.Add(new ToolStripMenuItem(win.SmartRegistered?"اصلاح هوشمند کادر فعال    Ctrl+F10":"Ctrl+F10 در اختیار برنامهٔ دیگری است"){Enabled=false});
-        menu.Items.Add(new ToolStripMenuItem(win.AlternateRegistered?"اصلاح هوشمند کادر فعال    Ctrl+Alt+Space":"Ctrl+Alt+Space در اختیار برنامهٔ دیگری است"){Enabled=false});
         menu.Items.Add("اصلاح هوشمند تا ۴ ثانیه دیگر — داخل کادر کلیک کن",null,async (s,e)=>{
             if(busy)return;
             busy=true;
             try{await System.Threading.Tasks.Task.Delay(4000);await ReviewActiveDraft();}
             finally{busy=false;}
         });
-        if(!win.LineRegistered)menu.Items.Add(new ToolStripMenuItem("F10 در اختیار برنامهٔ دیگری است"){Enabled=false});
         menu.Items.Add("دربارهٔ واژه‌نامه‌ها",null,(s,e)=>Program.Show("فهرست‌های فارسی و انگلیسی از پروژهٔ FrequencyWords اثر Hermit Dave هستند و از OpenSubtitles2018 در OPUS تهیه شده‌اند. فایل‌ها بدون تغییر همراه برنامه‌اند.\n\nhttps://github.com/hermitdave/FrequencyWords\nhttps://creativecommons.org/licenses/by-sa/4.0/\n\nتشخیص آفلاین است و هیچ متنی به این منابع فرستاده نمی‌شود."));
         profiles=new ToolStripMenuItem("چیدمان فارسی");
         string[] labels={"تشخیص از ویندوز","فارسی","فارسی استاندارد"};string[] ids={"Auto","Persian","Standard"};
@@ -84,21 +100,41 @@ internal sealed class Tray:ApplicationContext {
         exit=new ToolStripMenuItem("خروج"); exit.Click+=(s,e)=>{if(!busy)ExitThread();};menu.Items.Add(exit);
         menu.Opening+=(s,e)=>{start.Checked=Options.Startup;exit.Enabled=!busy;foreach(ToolStripMenuItem i in profiles.DropDownItems)i.Checked=(string)i.Tag==Options.Mode;};
         art=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        icon=new NotifyIcon{Icon=art??SystemIcons.Application,Text="KeyFlip 1.4.2  |  F10 تبدیل متن و تغییر زبان کیبورد",ContextMenuStrip=menu,Visible=true};
+        icon=new NotifyIcon{Icon=art??SystemIcons.Application,ContextMenuStrip=menu,Visible=true};
         icon.DoubleClick+=(s,e)=>ManualWindow();
-        Tip(win.LineRegistered?"با F10 متن را تبدیل کن و با زبان جدید به تایپ ادامه بده.":"کلید F10 در اختیار برنامهٔ دیگری است. پس از آزاد شدن آن، KeyFlip را دوباره اجرا کن.");
+        UpdateKeys();
+        retry.Tick+=(s,e)=>{if((win.Active|win.Disabled)!=15)UpdateKeys();};retry.Start();
+        if((win.Active&9)!=0)Tip(icon.Text+"\nبرای تنظیم میان‌برها روی آیکون کنار ساعت راست‌کلیک کن.");
+        else if((win.Disabled&9)!=9)Tip("میان‌بر تبدیل آزاد نیست. هر ۱۵ ثانیه دوباره امتحان می‌کنم.");
+    }
+    void UpdateKeys(){
+        win.RefreshKeys();
+        string direct="";
+        for(int i=0;i<shortcuts.Length;i++){
+            bool ok=(win.Active&(1<<i))!=0,line=i==0||i==3;
+            shortcuts[i].Checked=ok;
+            shortcuts[i].Text=(line?"تبدیل متن    ":"اصلاح هوشمند    ")+"‎"+HotWindow.Names[i]+"‎"+
+                (ok?"":(win.Disabled&(1<<i))!=0?"    (خاموش)":"    (در دسترس نیست)");
+            if(ok&&line)direct+=(direct.Length==0?"":" / ")+HotWindow.Names[i];
+        }
+        icon.Text="KeyFlip 1.4.3 | "+(direct==""?"میان‌بر تبدیل غیرفعال است":direct);
+    }
+    void Received(){
+        last.Text="آخرین میان‌بر دریافتی    ‎"+HotWindow.Names[win.LastId-1]+"    "+DateTime.Now.ToString("HH:mm:ss");
     }
     void ManualWindow(){if(manual==null||manual.IsDisposed)manual=new Manual();manual.Show();if(manual.WindowState==FormWindowState.Minimized)manual.WindowState=FormWindowState.Normal;manual.Activate();}
     void Safe(Action act){try{act();}catch(Exception){Tip("ویندوز اجازهٔ ذخیرهٔ این تنظیم را نداد.");}}
     void Tip(string text){icon.ShowBalloonTip(3000,"KeyFlip",text,ToolTipIcon.Info);}
     async void OnHotkey(){
+        Received();
         if(busy)return;busy=true;
-        try{var t=new Target();string msg=await ActionEngine.Run(win.Handle,t);if(msg!=null)Tip(msg);}
+        try{var t=new Target();string msg=await ActionEngine.Run(win.Handle,t,true,win.LastId==4);if(msg!=null)Tip(msg);}
         catch(InvalidOperationException ex){Tip(ex.Message);}
         catch(Exception){Tip("تبدیل در این برنامه انجام نشد. از منوی کنار ساعت، تبدیل دستی را باز کن.");}
         finally{busy=false;}
     }
     async void OnSmart(){
+        Received();
         if(busy){
             foreach(Form form in Application.OpenForms){
                 if(form is SmartReview){form.WindowState=FormWindowState.Normal;form.Activate();break;}
@@ -132,7 +168,7 @@ internal sealed class Tray:ApplicationContext {
         catch(Exception){SmartNotice("خواندن یا بررسی پیش‌نویس کامل نشد. از منوی کنار ساعت «آزمایش اصلاح هوشمند» را باز کن و متن را در آن بچسبان.");}
     }
     protected override void Dispose(bool disposing){
-        if(disposing){icon.Visible=false;icon.Dispose();win.Dispose();menu.Dispose();if(art!=null)art.Dispose();if(manual!=null)manual.Dispose();}
+        if(disposing){retry.Dispose();icon.Visible=false;icon.Dispose();win.Dispose();menu.Dispose();if(art!=null)art.Dispose();if(manual!=null)manual.Dispose();}
         base.Dispose(disposing);
     }
 }

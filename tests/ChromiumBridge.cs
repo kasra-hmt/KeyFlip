@@ -8,7 +8,7 @@ internal sealed class ChromiumBridge:IChatBox {
     static string Unpack(string s){return s=="-"?null:Encoding.UTF8.GetString(Convert.FromBase64String(s));}
     string Ask(string command){Console.WriteLine(command);Console.Out.Flush();return Console.ReadLine();}
     public Task Key(ChatKey k){if(Ask("key "+k)!="ok")throw new Exception("key failed");return Task.FromResult(0);}
-    public Task<bool> Precise(string s){return Task.FromResult(false);}
+    public Task<bool> Precise(string s){return Task.FromResult(Ask("precise "+Pack(s))=="ok");}
     public Task Move(bool right,bool shift,int n){if(Ask("move "+(right?1:0)+" "+(shift?1:0)+" "+n)!="ok")throw new Exception("move failed");return Task.FromResult(0);}
     public Task<string> Read(){return Task.FromResult(Unpack(Ask("read")));}
     public Task<string> ReplaceLine(string old, string val, bool fromPersian, bool standard) {

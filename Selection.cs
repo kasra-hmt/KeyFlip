@@ -36,7 +36,9 @@ internal sealed class Selection {
                     string aria=role==null?null:e.GetCurrentPropertyValue(role,true) as string;
                     string cls=" "+(e.Current.ClassName??"")+" ";
                     edit=edit||aria=="textbox"||aria=="searchbox"||cls.Contains(" ProseMirror ")||cls.Contains(" ql-editor ");
-                    if(!edit&&(s.BrowserProvider||e.Current.ControlType==ControlType.Document)&&
+                    bool textInput=e.Current.ControlType==ControlType.ComboBox||aria=="combobox"||
+                        (i==0&&s.BrowserProvider&&e.Current.ControlType==ControlType.Group&&e.TryGetCurrentPattern(TextPattern.Pattern,out obj));
+                    if(!edit&&(textInput||!s.BrowserProvider&&e.Current.ControlType==ControlType.Document)&&
                             e.TryGetCurrentPattern(ValuePattern.Pattern,out obj)&&!((ValuePattern)obj).Current.IsReadOnly)edit=true;
                 }
                 if(edit){
@@ -77,14 +79,19 @@ internal sealed class Selection {
         try {
             object v;
             // Only inspect the value of the focused edit, never the outer browser document.
-            if(Element.Current.ControlType==ControlType.Edit&&Element.TryGetCurrentPattern(ValuePattern.Pattern,out v)){
+            if((Element.Current.ControlType==ControlType.Edit||Element.Current.ControlType==ControlType.ComboBox)&&
+                Element.TryGetCurrentPattern(ValuePattern.Pattern,out v)){
                 string text=((ValuePattern)v).Current.Value;
-                if(!string.IsNullOrEmpty(text)&&text.Length<=Limit&&text.IndexOfAny(Breaks)<0)hint.Whole=text;
+                // Chromium can expose part of the accessible label as a paragraph in an empty input.
+                if(text==""){hint.Whole=hint.Left=hint.Right="";return hint;}
+                if(text!=null&&text.Length<=Limit&&text.IndexOfAny(Breaks)<0)hint.Whole=text;
             }
         }catch(Exception){}
         try{
             var start=TextPatternRangeEndpoint.Start;var end=TextPatternRangeEndpoint.End;
             var block=Range.Clone();block.ExpandToEnclosingUnit(TextUnit.Paragraph);
+            if(PatternIsEditor&&(block.CompareEndpoints(start,Range,start)>0||block.CompareEndpoints(end,Range,end)<0))
+                block=Pattern.DocumentRange;
             if(block.CompareEndpoints(start,Range,start)>0||block.CompareEndpoints(end,Range,end)<0)return hint;
             var l=block.Clone();l.MoveEndpointByRange(end,Range,start);
             var r=block.Clone();r.MoveEndpointByRange(start,Range,end);
@@ -133,7 +140,7 @@ internal sealed class Selection {
 }
 internal static class ActionEngine {
     internal static bool CanNavigate(Selection field,bool hasCaret){
-        return field!=null&&field.Stop==null&&(field.EditableFocus||field.CanAutoLine||hasCaret);
+        return field!=null&&field.Stop==null&&(field.EditableFocus||!field.BrowserProvider&&(field.CanAutoLine||hasCaret));
     }
     static async Task<string> Compatible(IntPtr w,Target t,Selection field){
         if(!t.Same()||Win.Modifiers()||field.Element==null||!CanNavigate(field,Win.HasCaret(t.Field)))
@@ -152,8 +159,20 @@ internal static class ActionEngine {
         if(await Task.WhenAny(job,Task.Delay(3500))!=job)throw new InvalidOperationException("پاسخ کادر نوشتن طول کشید. دوباره امتحان کن یا از تبدیل دستی استفاده کن.");
         return await job;
     }
-    internal static async Task<string> Run(IntPtr w,Target t,bool allowClipboard=true) {
+    internal static async Task<string> Run(IntPtr w,Target t,bool allowClipboard=true,bool waitForK=false) {
         if(!t.Same()||t.IsShell())return "یک کادر نوشتن متن را انتخاب کن.";
+        Selection first=null;
+        if(waitForK){
+            // Browser inputs can share one HWND. Pin the focused UIA element before waiting.
+            first=t.Native?null:await Probe((Func<Selection>)Selection.Inspect);
+            for(int i=0;Win.Modifiers()||Win.GetAsyncKeyState(75)<0;i++){
+                if(!t.Same()||Win.GetAsyncKeyState(1)<0||Win.GetAsyncKeyState(2)<0)return ChatLine.Changed;
+                if(i>=100)return "کلیدهای میان‌بر را رها کن و دوباره امتحان کن.";
+                await Task.Delay(15);
+            }
+            if(first!=null&&first.Stop!=null)return first.Stop;
+            if(!t.Same()||Win.Modifiers())return ChatLine.Changed;
+        }
         int a=0,b=0,caret=-1;
         if(t.Native) {
             if((Win.GetWindowLongW(t.Field,-16)&(0x20|0x800))!=0)return "این کادر رمز عبور یا فقط خواندنی است.";
@@ -165,28 +184,35 @@ internal static class ActionEngine {
                 if(!t.Same()||Win.Modifiers()||!Win.At(t.Field,caret,caret)||!Win.SetRange(t.Field,a,b))return Selection.NeedSelection;
             }
         }
-        try {return await ConvertRange(w,t,allowClipboard,a,b,caret>=0);}
+        try {return await ConvertRange(w,t,allowClipboard,a,b,caret>=0,first);}
         finally {
             // On a no-op or failure, undo only our own temporary selection.
             if(caret>=0&&t.Same()&&Win.At(t.Field,a,b))Win.SetRange(t.Field,caret,caret);
         }
     }
-    static async Task<string> ConvertRange(IntPtr w,Target t,bool allowClipboard,int a,int b,bool nativeAuto) {
+    static async Task<string> ConvertRange(IntPtr w,Target t,bool allowClipboard,int a,int b,bool nativeAuto,Selection first) {
         Func<Selection> inspect=()=>Selection.Inspect(t.Native?t.Field:IntPtr.Zero);
         Selection pre=await Probe(inspect);
         if(pre.Stop!=null)return pre.Stop;
+        if(first!=null&&!await Probe(()=>first.Same(pre)))return ChatLine.Changed;
         if(!t.Same())return "پنجره عوض شد. متن را دوباره انتخاب کن.";
-        if(!t.Native && allowClipboard && (pre.BrowserProvider||t.Chromium()) &&
-                (pre.EditableFocus||pre.CanAutoLine)){
+        if(!t.Native && (pre.BrowserProvider||t.Chromium())){
+            if(!pre.EditableFocus||pre.Element==null)return "نشانگر را داخل کادر نوشتن بگذار و دوباره میان‌بر را بزن.";
+            if(!allowClipboard)return Selection.NeedSelection;
             var hint=new ChatHint();
-            if(pre.Collapsed){var q=Task.Run((Func<ChatHint>)pre.GetChatHint);if(await Task.WhenAny(q,Task.Delay(900))==q)hint=await q;}
+            if(pre.Collapsed&&pre.PatternIsEditor)hint=await Probe(pre.GetChatHint);
             using(var port=new WindowsChat(w,t,pre)){
                 var map=new Layout(Options.Standard(t.HKL));bool fa=KeyboardLanguage.IsPersian(t.HKL);
                 if(pre.Range!=null&&!pre.Collapsed){
                     string s=await port.Read();if(string.IsNullOrEmpty(s))return ChatLine.Changed;
                     return await ChatLine.ConvertSelection(port, s, map, fa);
                 }
-                return await ChatLine.Run(port,hint,true,map,fa);
+                if(pre.Collapsed&&!await Probe(()=>pre.Same(inspect())))return ChatLine.Changed;
+                string result;
+                try{result=await ChatLine.Run(port,hint,!pre.Collapsed,map,fa);}
+                catch(InvalidOperationException ex){result=ex.Message;}
+                await port.RestoreTemporarySelection();
+                return result;
             }
         }
         bool alternate=!t.Native&&allowClipboard&&pre.Element!=null&&CanNavigate(pre,Win.HasCaret(t.Field));

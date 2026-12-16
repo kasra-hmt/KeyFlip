@@ -22,8 +22,8 @@ async function connect(url){
  const unpack=s=>s==='-'?null:Buffer.from(s,'base64').toString();
  const keymap={Home:['Home',36,0],End:['End',35,0],ShiftHome:['Home',36,8],ShiftEnd:['End',35,8],ShiftUp:['ArrowUp',38,8],ShiftDown:['ArrowDown',40,8],ShiftLeft:['ArrowLeft',37,8],ShiftRight:['ArrowRight',39,8],All:['a',65,2]};
  async function key(k){let [key,vk,mods]=keymap[k];for(const type of ['rawKeyDown','keyUp'])await tab.send('Input.dispatchKeyEvent',{type,key,code:vk===65?'KeyA':key,windowsVirtualKeyCode:vk,nativeVirtualKeyCode:vk,modifiers:mods});}
- async function selection(){return js("box.tagName==='TEXTAREA'?box.value.slice(box.selectionStart,box.selectionEnd):window.getSelection().toString()");}
- async function text(){return js("box.tagName==='TEXTAREA'?box.value:[...box.children].map(p=>p.textContent).join('\\n')");}
+ async function selection(){return js("'value' in box?box.value.slice(box.selectionStart,box.selectionEnd):window.getSelection().toString()");}
+ async function text(){return js("'value' in box?box.value:[...box.children].map(p=>p.textContent).join('\\n')");}
  if(smart){
    await tab.send('Accessibility.enable');await tab.send('Page.bringToFront');
    for(const kind of ['textarea','div'])for(const subset of [false,true]){
@@ -69,16 +69,31 @@ async function connect(url){
  ['right-to-left','اثممخ','hello',2,0,'rtl'],['reverse selection','ABC اثممخ DEF','ABC hello DEF',4,5]
  ];
  let failed=0,checked=0;
- for(const tag of ['contenteditable','textarea']) for(const [name,src,dst,at,manual=0,mode=''] of cases){
-   const rows=mode==='whole'?[src]:['keep this',src,'keep that'],row=mode==='whole'?0:1;
+ if(adapter){
+   for(const html of ['<button>Search</button>','<input readonly value="sghl">','<input type="password">']){
+     await js('document.title='+JSON.stringify(tagTitle)+';document.body.innerHTML='+JSON.stringify(html)+';document.body.firstChild.setAttribute("aria-label","KeyFlip local test input");document.body.firstChild.focus()');
+     await pause(120);
+     const r=cp.spawnSync(path.join(__dirname,'Check.exe'),['--chat-uia',String(child.pid),tagTitle],{encoding:'utf8',windowsHide:true,timeout:14000});
+     if(r.status!==1)throw Error('Non-editable control was not rejected: '+html+' '+r.stdout);
+     checked++;
+   }
+ }
+ for(const tag of ['contenteditable','textarea','search','combobox']) for(const [name,src,dst,at,manual=0,mode=''] of cases){
+   const search=tag==='search'||tag==='combobox';
+   if(process.env.KEYFLIP_TEST_ONLY&&!name.includes(process.env.KEYFLIP_TEST_ONLY))continue;
+   if(search&&!['caret at end','blank','reverse Persian','explicit selection','single wrapped draft','reverse selection'].includes(name))continue;
+   const rows=mode==='whole'||search?[src]:['keep this',src,'keep that'],row=rows.length===1?0:1;
    await js('('+function(tag,rows,row,at,manual,rtl){
-     document.body.innerHTML='';const b=document.createElement(tag==='textarea'?'textarea':'div');b.id='box';
+     document.body.innerHTML='<p>Untouched heading</p><input id="neighbor" value="keep me">';
+     const b=document.createElement(tag==='search'?'input':tag==='contenteditable'?'div':'textarea');b.id='box';
      Object.assign(b.style,{font:'16px monospace',width:'155px',height:'180px',whiteSpace:'pre-wrap',overflow:'auto'});
      b.dir=rtl?'rtl':'ltr';b.setAttribute('role','textbox');b.setAttribute('aria-multiline','true');b.setAttribute('aria-label','KeyFlip local test input');
-     if(tag!=='textarea'){b.contentEditable=true;for(const s of rows){let p=document.createElement('p');p.style.margin='0';if(s)p.textContent=s;else p.append(document.createElement('br'));b.append(p);}}
+     if(tag==='search'){b.type='search';b.setAttribute('role','searchbox');}
+     if(tag==='combobox'){b.setAttribute('role','combobox');b.setAttribute('aria-expanded','false');}
+     if(tag==='contenteditable'){b.contentEditable=true;for(const s of rows){let p=document.createElement('p');p.style.margin='0';if(s)p.textContent=s;else p.append(document.createElement('br'));b.append(p);}}
      else b.value=rows.join('\n');
      document.body.append(b);b.focus();window.enters=0;b.onkeydown=e=>{if(e.key==='Enter')window.enters++;};
-     if(tag==='textarea'){let i=rows.slice(0,row).reduce((a,s)=>a+s.length+1,0)+at;b.setSelectionRange(i,i+manual);}
+     if(tag!=='contenteditable'){let i=rows.slice(0,row).reduce((a,s)=>a+s.length+1,0)+at;b.setSelectionRange(i,i+manual);}
      else{const node=b.children[row].firstChild;const r=new Range();r.setStart(node,at);r.setEnd(node,at+manual);getSelection().removeAllRanges();getSelection().addRange(r);}
    }.toString()+')('+[tag,rows,row,at,manual,mode==='rtl'].map(x=>JSON.stringify(x)).join(',')+')');
    let windowsHint;
@@ -87,25 +102,32 @@ async function connect(url){
       let r=cp.spawnSync(path.join(__dirname,'Check.exe'),['--chat-uia',String(child.pid),tagTitle],{encoding:'utf8',windowsHide:true,timeout:14000});
       if(r.status!==0)throw Error('Editor not reported as editable: '+r.stdout);
       const rec=r.stdout.split(/\r?\n/).find(x=>x.startsWith('HINT|'));windowsHint=rec.split('|').slice(1).map(unpack);
+      if(process.env.KEYFLIP_TEST_TRACE)console.log(tag,name,r.stdout.trim().slice(0,200));
    }else if(live){
-      if(tag!=='contenteditable'||!['caret at end','reverse Persian','explicit selection','reverse selection'].includes(name))continue;
-      if(process.env.KEYFLIP_TEST_ONLY&&!name.includes(process.env.KEYFLIP_TEST_ONLY))continue;
+      if((!search&&tag!=='contenteditable')||!['caret at end','reverse Persian','explicit selection','reverse selection'].includes(name))continue;
       await js('document.title='+JSON.stringify(tagTitle));await tab.send('Page.bringToFront');await pause(450);
       for(const mode of ['--chat-uia','--chat-win']){
         await tab.send('Page.bringToFront');await pause(150);
+        if(await text()!==rows.join('\n')||!await js('document.hasFocus()&&document.activeElement===box'))throw Error('Fixture focus or text changed, stopping');
         const r=cp.spawnSync(path.join(__dirname,'Check.exe'),[mode,String(child.pid),tagTitle],{encoding:'utf8',windowsHide:true,timeout:14000});
-        console.log(name,mode,r.status,(r.stdout||'').trim(),r.error?.message||'');if(r.status!==0)throw Error('Windows fixture did not pass ('+mode+')');
+        console.log(tag,name,mode,r.status);if(r.status!==0)throw Error('Windows fixture did not pass ('+mode+')');
         if(mode==='--chat-win'&&!r.stdout.includes(name.startsWith('reverse')?'typing-other':'typing-fa'))throw Error('Unexpected keyboard after '+name);
       }
       const expected=[...rows];expected[row]=dst;if(await text()!==expected.join('\n')||await js('window.enters')!==0)throw Error('Unexpected real input result');checked++;continue;
    }
-   if(process.env.KEYFLIP_TEST_ONLY&&!name.includes(process.env.KEYFLIP_TEST_ONLY))continue; checked++;const runner=cp.spawn(path.join(__dirname,'Check.exe'),['--chat-bridge'],{stdio:['pipe','pipe','inherit'],windowsHide:true});
+   checked++;const runner=cp.spawn(path.join(__dirname,'Check.exe'),['--chat-bridge'],{stdio:['pipe','pipe','inherit'],windowsHide:true});
    const write=s=>runner.stdin.write(s+'\n');
    const hint=windowsHint||((!manual&&!['unknown','visual','whole'].includes(mode))?[src.slice(0,at),src.slice(at),null]:[null,null,mode==='whole'?src:null]);
    for(const s of hint)write(pack(s));write(adapter||manual||mode==='unknown'?'1':'0');
    let status='no reply';
    for await(const line0 of readline.createInterface({input:runner.stdout})){
       const line=line0.replace(/^\uFEFF/,''); const [op,a,b]=line.split(' ');
+      if((op==='key'&&a==='All')||(src===''&&['key','move','precise','put'].includes(op))){runner.kill();throw Error('Unsafe action in '+tag+' '+name);}
+      if(op==='precise'){
+         if(await text()!==unpack(a)){write('unsupported');continue;}
+         await js("if ('value' in box) box.setSelectionRange(0,box.value.length); else getSelection().selectAllChildren(box)");
+         write(await selection()===unpack(a)?'ok':'unsupported');continue;
+      }
       if(op==='key'){await key(a);if(process.env.KEYFLIP_TEST_TRACE&&tag==='contenteditable'&&['wrapped end','wrapped Persian'].includes(name))console.log(name,a,JSON.stringify(await selection()),await js("getSelection().anchorOffset+'->'+getSelection().focusOffset"));write('ok');}
       else if(op==='move'){const right=+a===1,shift=+b===1,n=+line.split(' ')[3];for(let j=0;j<n;j++){for(const type of ['rawKeyDown','keyUp'])await tab.send('Input.dispatchKeyEvent',{type,key:right?'ArrowRight':'ArrowLeft',code:right?'ArrowRight':'ArrowLeft',windowsVirtualKeyCode:right?39:37,modifiers:shift?8:0});}write('ok');}
       else if(op==='read'){let selected=await selection();if(process.env.KEYFLIP_TEST_TRACE&&tag==='contenteditable'&&['reverse Persian','wrapped Persian'].includes(name))console.log(name,JSON.stringify(selected),await js("[getSelection().anchorOffset,getSelection().focusOffset]"));write(pack(selected));}
@@ -113,7 +135,7 @@ async function connect(url){
       else if(op==='done'){status=unpack(a);break;}else throw Error('unexpected '+line);
    }
    runner.stdin.end();let expected=[...rows];expected[row]=dst;
-   const actual=await text(),ok=status===null&&actual===expected.join('\n')&&await js('window.enters')===0;
+   const actual=await text(),ok=status===null&&actual===expected.join('\n')&&await js("window.enters===0&&document.activeElement===box&&neighbor.value==='keep me'&&neighbor.selectionStart===neighbor.selectionEnd");
    if(!ok){failed++;console.log('FAIL',tag,name,JSON.stringify({status,actual}));}
  }
  console.log(checked+' Chromium composer cases, '+failed+' failures.');if(failed)process.exitCode=1;

@@ -40,7 +40,7 @@ internal sealed class SmartDraft {
         }else{
             var s=await ReadUI((Func<Selection>)Selection.Inspect);d.initial=s;
             if(s.Stop!=null)throw new InvalidOperationException(s.Stop);
-            if(!t.Same()||s.Element==null||!s.EditableFocus&&(!s.CanAutoLine||s.Collapsed||s.Range==null))throw new InvalidOperationException("فقط متن داخل کادر نوشتن قابل بررسی است. می‌توانی از «آزمایش اصلاح هوشمند» هم استفاده کنی.");
+            if(!t.Same()||s.Element==null||!s.EditableFocus&&(s.BrowserProvider||t.Chromium()||!s.CanAutoLine||s.Collapsed||s.Range==null))throw new InvalidOperationException("فقط متن داخل کادر نوشتن قابل بررسی است. می‌توانی از «آزمایش اصلاح هوشمند» هم استفاده کنی.");
             using(var port=new WindowsChat(w,t,s)){
                 string text=await port.ReadExact();
                 if(text==null)throw new InvalidOperationException("خواندن پیش‌نویس ممکن نشد. از پنجرهٔ آزمایش کنار ساعت استفاده کن.");

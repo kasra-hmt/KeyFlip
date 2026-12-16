@@ -47,7 +47,7 @@ internal static class LiveComposer {
              " stop="+(s.Stop??"none")+" left="+hint.Left+" right="+hint.Right+" whole="+hint.Whole);
             Func<string,string> encode=x=>x==null?"-":Convert.ToBase64String(Encoding.UTF8.GetBytes(x));
             Console.WriteLine("HINT|"+encode(hint.Left)+"|"+encode(hint.Right)+"|"+encode(hint.Whole));
-            return s.Stop==null&&(s.EditableFocus||s.CanAutoLine)?0:1;
+            return s.Stop==null&&s.EditableFocus?0:1;
         }
         SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());int code=3;
         if(Win.GetForegroundWindow()!=win){
@@ -59,7 +59,7 @@ internal static class LiveComposer {
                 try{var t=new Target();if(!t.Same()||t.Window!=win||t.Pid!=pid){Console.WriteLine("No interactive focus on fixture; no keys sent. Fixture active="+(t.Window==win)+" field on fixture="+(t.Window==win&&t.Field!=IntPtr.Zero));return;}
                     var s=await Task.Run((Func<Selection>)Selection.Inspect);
                     if(s.Element==null||s.Element.Current.Name!="KeyFlip local test input"){Console.WriteLine("Focus is outside fixture editor; no keys sent.");return;}
-                    string message=await ActionEngine.Run(h.Handle,t);
+                    string message=await ActionEngine.Run(h.Handle,t,true,true);
                     if(!t.Same()){Console.WriteLine("Fixture lost focus");return;}
                     var current=new Target();
                     Console.WriteLine("Keyboard "+t.HKL.ToInt64().ToString("X8")+" -> "+current.HKL.ToInt64().ToString("X8"));

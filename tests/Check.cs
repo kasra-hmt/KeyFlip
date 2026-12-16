@@ -149,6 +149,8 @@ internal static class Check {
         Eq("False",ActionEngine.CanNavigate(new Selection(),false).ToString(),"unknown non-editor");
         Eq("True",ActionEngine.CanNavigate(new Selection(),true).ToString(),"system caret");
         Eq("True",ActionEngine.CanNavigate(new Selection{EditableFocus=true},false).ToString(),"editable without range");
+        Eq("False",ActionEngine.CanNavigate(new Selection{BrowserProvider=true,CanAutoLine=true},true).ToString(),"browser page is not an edit");
+        Eq("True",ActionEngine.CanNavigate(new Selection{BrowserProvider=true,EditableFocus=true},false).ToString(),"browser search field");
         foreach(bool rich in new[]{false,true}) using(var edit=rich?(TextBoxBase)new RichTextBox():new TextBox()){
             edit.Multiline=true;edit.WordWrap=false;
             string nl=rich?"\n":"\r\n";
@@ -242,6 +244,21 @@ internal static class Check {
             Application.Run(form);
         }
     }
+    static void RegistrationChecks() {
+        using(var registered=new HotWindow(false)){
+            registered.Disabled=7;registered.RefreshKeys();
+            Eq("8",registered.Active.ToString(),"alternative can register independently");
+            registered.Disabled=15;registered.RefreshKeys();
+            Eq("0",registered.Active.ToString(),"alternative released");
+            using(var other=new HotWindow(false)){
+                other.Disabled=7;other.RefreshKeys();
+                registered.Disabled=7;registered.RefreshKeys();
+                Eq("0",registered.Active.ToString(),"respect other owner");
+            }
+            registered.RefreshKeys();
+            Eq("8",registered.Active.ToString(),"retry when available");
+        }
+    }
     static void WindowsChecks() {
         LineControls();
         using(var h=new HotWindow(false))using(var field=new TextBox()){field.Multiline=true;field.Text="first sghl last";
@@ -250,6 +267,8 @@ internal static class Check {
             Win.Replace(field.Handle,new Layout(false).Convert(field.SelectedText,false));Eq("first سلام last",field.Text,"native selected-only replacement");
             field.Undo();Eq("first sghl last",field.Text,"native undo");
             int hits=0;h.Pressed+=()=>hits++;PostMessage(h.Handle,0x312,(IntPtr)1,IntPtr.Zero);Application.DoEvents();Eq("1",hits.ToString(),"F10 message route");
+            PostMessage(h.Handle,0x312,(IntPtr)4,IntPtr.Zero);Application.DoEvents();Eq("2",hits.ToString(),"Ctrl+Alt+K message route");
+            PostMessage(h.Handle,0x312,(IntPtr)2,IntPtr.Zero);Application.DoEvents();Eq("2",hits.ToString(),"smart key stays separate");
             var d=new DataObject();d.SetData(DataFormats.UnicodeText,"previous");d.SetData(DataFormats.Rtf,"{\\rtf1 previous}");Clipboard.SetDataObject(d,true);
             using(var clip=new Clip(h.Handle)){uint? own=null;clip.Publish("سلام",clip.Baseline,ref own);Eq("سلام",Clipboard.GetText(),"clipboard transfer");clip.Restore(own.Value);Eq("previous",Clipboard.GetText(),"restore text");Eq("{\\rtf1 previous}",(string)Clipboard.GetData(DataFormats.Rtf),"restore RTF");}
             using(var clip=new Clip(h.Handle)){uint? own=null;clip.Publish("temp",clip.Baseline,ref own);Clipboard.SetText("new copy");clip.Restore(own.Value);Eq("new copy",Clipboard.GetText(),"respect newer copy");}
@@ -324,7 +343,7 @@ internal static class Check {
                 h.Pressed+=async ()=>{
                     var target=fixture?new Target(edit):new Target();
                     if(!target.Same()||target.Field!=edit.Handle){done.TrySetResult("Test window does not have focus");return;}
-                    try{done.TrySetResult(await ActionEngine.Run(h.Handle,target,false));}catch(Exception ex){done.TrySetResult(ex.ToString());}
+                    try{done.TrySetResult(await ActionEngine.Run(h.Handle,target,false,h.LastId==4));}catch(Exception ex){done.TrySetResult(ex.ToString());}
                 };
                 form.Shown+=(s,e)=>form.BeginInvoke((Action)(async ()=>{
                     try{
@@ -338,7 +357,7 @@ internal static class Check {
                             if(!fixture&&Win.GetForegroundWindow()!=form.Handle){Console.WriteLine("Test window lost focus. Aborted.");fail++;break;}
                             edit.Multiline=i!=inputs.Length-1;edit.Text=inputs[i];edit.Focus();
                             edit.Select(offsets[i],lens[i]); done=new TaskCompletionSource<string>();
-                            PostMessage(h.Handle,0x312,(IntPtr)1,IntPtr.Zero);
+                            PostMessage(h.Handle,0x312,(IntPtr)(i%2==0?1:4),IntPtr.Zero);
                             if(await Task.WhenAny(done.Task,Task.Delay(4000))!=done.Task){Console.WriteLine("Timeout in handler");fail++;break;}
                             string msg=await done.Task;
                             Eq("",msg??"","handler response "+i);
@@ -351,7 +370,13 @@ internal static class Check {
             }
             Console.WriteLine(count+" live-window checks; "+fail+" failures.");return fail==0?0:1;
         }
-        if(args.Length>0 && args[0]=="--hotkey"){using(var h=new HotWindow())Console.WriteLine("F10 registered on the current desktop.");return 0;}
+        if(args.Length==1&&args[0]=="--alternate-registration"){
+            RegistrationChecks();Console.WriteLine(count+" registration checks; "+fail+" failures.");return fail==0?0:1;
+        }
+        if(args.Length>0 && args[0]=="--hotkey"){using(var h=new HotWindow()){
+            Console.WriteLine("Registered mask "+h.Active+" / disabled "+h.Disabled);
+            return (h.Active|h.Disabled)==15?0:1;
+        }}
         if(args.Length>0 && args[0]=="--windows")return Isolate();
         if(args.Length>0 && args[0]=="--child") {
             var flags=new int[3];uint needed;

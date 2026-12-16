@@ -59,13 +59,14 @@ internal static class ChatLine {
         if(string.IsNullOrEmpty(source)){
             source=null;
             string wanted=h.Left==null||h.Right==null?null:h.Left+h.Right;
-            if(h.Whole!=null&&(string.IsNullOrEmpty(wanted)||wanted==h.Whole)){
-                await box.Key(ChatKey.All);source=await box.Read();
-                if(!Single(source)||source!=h.Whole)return Changed;
-            }else if(!string.IsNullOrEmpty(wanted)){
-                // Ordinary drafts use native editor navigation even if a provider advertises
-                // Range.Select(). Some Chromium builds advertise it without moving the caret.
-                if(wanted.Length>20000&&await box.Precise(wanted))source=wanted;
+            if(wanted==""||h.Whole=="")return null;
+            if(wanted!=null&&h.Whole!=null&&wanted!=h.Whole)return Changed;
+            if(wanted==null&&h.Whole!=null){
+                if(!await box.Precise(h.Whole))return Changed;
+                source=h.Whole;
+            }else if(wanted!=null){
+                // Select only a verified editor range. Never send Select All for direct conversion.
+                if(await box.Precise(wanted))source=wanted;
                 else{
                     if(await box.Read()!="")return Changed;
                     if(h.Left.Length>0){
@@ -101,6 +102,8 @@ internal static class ChatLine {
 internal sealed class WindowsChat:IChatBox,IDisposable {
     readonly IntPtr owner;readonly Target target;readonly Selection field;
     Clip clip;uint? owned;bool tried;
+    Selection temporary;
+    bool pasted,navigated;
     internal WindowsChat(IntPtr owner,Target target,Selection field){this.owner=owner;this.target=target;this.field=field;}
     Clip Clipboard(){
         if(!tried){tried=true;try{clip=new Clip(owner);}catch(InvalidOperationException){}}
@@ -115,20 +118,39 @@ internal sealed class WindowsChat:IChatBox,IDisposable {
         await Guard();ushort vk=k==ChatKey.Home||k==ChatKey.ShiftHome?(ushort)0x24:k==ChatKey.End||k==ChatKey.ShiftEnd?(ushort)0x23:k==ChatKey.ShiftUp?(ushort)0x26:k==ChatKey.ShiftDown?(ushort)0x28:k==ChatKey.ShiftLeft?(ushort)0x25:k==ChatKey.ShiftRight?(ushort)0x27:(ushort)0x41;
         ushort mod=k==ChatKey.Home||k==ChatKey.End?(ushort)0:k==ChatKey.All?(ushort)17:(ushort)16;
         if(!Win.Key(vk,mod))throw new InvalidOperationException(ChatLine.Changed);
+        navigated=true;
         await Task.Delay(28);
     }
     public async Task Move(bool right,bool shift,int count){
-        await Guard();if(!Win.Arrows(right,shift,count))throw new InvalidOperationException(ChatLine.Changed);await Task.Delay(28);
+        await Guard();if(!Win.Arrows(right,shift,count))throw new InvalidOperationException(ChatLine.Changed);navigated=true;await Task.Delay(28);
     }
     public async Task<bool> Precise(string wanted){
+        if(!field.PatternIsEditor||!field.Collapsed)return false;
         Selection line;
-        try{var q=Task.Run((Func<Selection>)field.CurrentLine);if(await Task.WhenAny(q,Task.Delay(900))!=q)return false;line=await q;}
+        try{var q=Task.Run(()=>{
+            var doc=field.Pattern.DocumentRange;
+            if(doc.GetText(wanted.Length+1)==wanted)return new Selection{Text=wanted,Range=doc};
+            return field.CurrentLine();
+        });if(await Task.WhenAny(q,Task.Delay(900))!=q)return false;line=await q;}
         catch(Exception){return false;}
         if(line.Stop!=null||line.Text!=wanted||line.Range==null)return false;
         await Guard();
-        try{await Task.Run(()=>{if(field.FocusStillHere()&&target.Same())line.Range.Select();});}catch(Exception){return false;}
+        try{
+            bool selected=await Task.Run(()=>{
+                if(!field.Same(Selection.Inspect())||!target.Same()||Win.Modifiers())return false;
+                line.Range.Select();return true;
+            });
+            if(!selected)throw new InvalidOperationException(ChatLine.Changed);
+            navigated=true;
+        }catch(NotSupportedException){return false;}catch(System.Runtime.InteropServices.COMException){return false;}
         await Task.Delay(28);
         return (await Read())==wanted;
+    }
+    internal async Task RestoreTemporarySelection(){
+        if(pasted||temporary==null||!field.Collapsed||!target.Same()||Win.Modifiers())return;
+        try{await Task.Run(()=>{
+            if(temporary.Same(Selection.Inspect())&&field.FocusStillHere()&&target.Same()&&!Win.Modifiers())field.Range.Select();
+        });}catch(Exception){}
     }
     public Task<string> Read(){return Read(false);}
     internal Task<string> ReadExact(){return Read(true);}
@@ -140,11 +162,13 @@ internal sealed class WindowsChat:IChatBox,IDisposable {
         Selection seen=null;
         if(await Task.WhenAny(probe,Task.Delay(900))==probe)seen=await probe;
         if(seen!=null&&!field.SameElement(seen))return null;
+        if(field.BrowserProvider&&(seen==null||!seen.EditableFocus))return null;
+        if(!confirmCopy&&navigated&&seen!=null&&seen.Range!=null)temporary=seen;
         if(!confirmCopy&&seen!=null&&seen.Range!=null&&!seen.Collapsed&&!string.IsNullOrEmpty(seen.Text))return seen.Text;
         Clip c=Clipboard();
         if(c!=null){
             uint old=Clip.GetClipboardSequenceNumber();
-            if(old!=(owned??c.Baseline)||!target.Same()||!Win.Chord('C'))return null;
+            if(old!=(owned??c.Baseline)||!target.Same()||Win.Modifiers()||!Win.Chord('C'))return null;
             for(int i=0;i<24;i++){
                 await Task.Delay(12);
                 if(Clip.GetClipboardSequenceNumber()!=old){
@@ -184,6 +208,7 @@ internal sealed class WindowsChat:IChatBox,IDisposable {
     }
     public async Task<string> ReplaceLine(string original, string value, bool fromPersian, bool standard) {
         if (!await PasteChecked(original, value)) return ChatLine.Changed;
+        pasted=true;
         var hold = clip == null ? Task.FromResult(0) : Task.Delay(1000);
         string message = await KeyboardLanguage.AfterPaste(target, field, fromPersian, standard);
         await hold;
