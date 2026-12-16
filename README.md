@@ -8,12 +8,18 @@ Windows 1.4.5 accounts for Caps Lock in direct conversion. For example, `SGHL O,
 
 | Platform | Download | Setup |
 |---|---|---|
-| Windows 10 and 11 | [KeyFlip.exe](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.5/KeyFlip.exe) | [Windows](Readme-fa.txt) |
+| Windows 10 and 11 | [KeyFlip.exe](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.6/KeyFlip.exe) | [Windows](Readme-fa.txt) |
 | macOS 13+ · Apple silicon and Intel | [KeyFlip.app in ZIP](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/KeyFlip-macOS-1.4.2.zip) | [macOS](macos/README.md) |
 | Ubuntu and Debian | [Debian package](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/keyflip_1.4.2-1_all.deb) | [X11 and Wayland](linux/README.md) |
 | Other Linux distributions | [Portable archive](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/KeyFlip-Linux-1.4.2.tar.gz) | [Dependencies](linux/README.md#portable-build) |
 
-The Windows executable is unsigned and may trigger Microsoft SmartScreen. The Mac build is ad hoc signed and has not been notarized by Apple. The GNOME Wayland extension is experimental. Release notes and SHA-256 checksums are available for [Windows 1.4.5](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.5) and [macOS and Linux 1.4.2](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.2).
+The Windows executable is unsigned and may trigger Microsoft SmartScreen. The Mac build is ad hoc signed and has not been notarized by Apple. The GNOME Wayland extension is experimental. Release notes and SHA-256 checksums are available for [Windows 1.4.6](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.6) and [macOS and Linux 1.4.2](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.2).
+
+## Updating on Windows
+
+Starting with 1.4.6, right-click the KeyFlip tray icon and choose **بررسی و نصب به‌روزرسانی از GitHub** to check for and install a newer stable Windows build. One click downloads the executable and restarts KeyFlip in place. The installed folder must be writable. Close any manual conversion window first. Older versions require a one-time manual upgrade.
+
+The check contacts GitHub only on request. It sends no draft or clipboard text. KeyFlip looks for the highest stable `vX.Y.Z` release with a `KeyFlip.exe` asset among the 100 most recent releases. It validates the size, GitHub SHA-256 digest, assembly name and version before replacing the running program. This verifies the download against the repository. It does not provide an independent publisher signature. If the new app fails to start, KeyFlip attempts to restore the previous executable.
 
 <div dir="rtl">
 
@@ -41,6 +47,10 @@ The Windows executable is unsigned and may trigger Microsoft SmartScreen. The Ma
 - **Ctrl+Alt+J** در ویندوز فقط قسمت انتخاب‌شده را تبدیل می‌کند و سراغ کل خط نمی‌رود. اگر کلیپ‌بورد در دسترس باشد، نتیجه جای محتوای قبلی آن را می‌گیرد. اگر چسباندن خودکار انجام نشد، انتخاب را بررسی کن و **Ctrl+V** بزن.
 - **Ctrl+F10** یا **Ctrl+Alt+Space** واژه‌های مشکوک را در بخش انتخاب‌شده یا کل کادر نوشتن نشان می‌دهد. پیشنهادها را مرور کن و «اعمال تغییرها» را بزن.
 - در مک از **Control+F10** یا **Control+Option+Space** برای بررسی واژه‌ها استفاده کن.
+
+### به‌روزرسانی ویندوز
+
+از نسخهٔ ۱٫۴٫۶ روی آیکون کنار ساعت راست‌کلیک کن و **بررسی و نصب به‌روزرسانی از GitHub** را بزن. اگر نسخهٔ پایدار جدیدی برای ویندوز منتشر شده باشد، برنامه آن را دریافت و بررسی می‌کند و خودش دوباره اجرا می‌شود. تنظیمات و میان‌برها حفظ می‌شوند. در نسخه‌های قدیمی‌تر ابتدا یک بار فایل جدید را دستی جایگزین کن.
 
 در حالت هوشمند، یک واژه ممکن است در هر دو زبان معتبر باشد. برای متن دوزبانه، پیش‌نمایش را بررسی کن. اگر کادر نوشتن اجازهٔ خواندن متن را ندهد، از گزینهٔ «تبدیل دستی و آزمایش» در منوی برنامه استفاده کن.
 
@@ -70,7 +80,11 @@ Run these commands from the repository root in Windows PowerShell with .NET Fram
 .\tests\Check.exe --keyboard
 .\tests\Check.exe --smart
 .\tests\Check.exe --smart-native
+.\tests\Check.exe --updates
+.\tests\Check.exe --update-restart
 ```
+
+The optional `tests\Check.exe --update-live` check downloads and verifies the public Windows release in memory without installing it. To publish an update, build `KeyFlip.exe` with assembly version `X.Y.Z.0` and attach it to a stable `vX.Y.Z` release in this repository. Keep the restart handshake compatible with earlier updaters.
 
 The output is `KeyFlip.exe`. To try the shortcuts, run it once, open [the sample](KeyFlip-Sample.txt) in a text editor, then press **Ctrl+F10** to review suggested changes before applying them.
 

@@ -112,7 +112,7 @@ internal static class Check {
             Eq("?",m.Convert("؟",m.FromPersian("؟",false)),"punctuation-only Persian");
         }
     }
-    static int Isolate(bool richOnly=false) {
+    static int Isolate(bool richOnly=false,bool restart=false) {
         IntPtr s=CreateWindowStation(null,0,0x12f,IntPtr.Zero);
         if(s==IntPtr.Zero){Console.WriteLine("CreateWindowStation "+Marshal.GetLastWin32Error());return 2;}
         var flags=new int[3];uint needed;
@@ -124,8 +124,8 @@ internal static class Check {
         var station=new StringBuilder(256);if(!ObjectName(s,2,station,512,out needed))return 2;
         var si=new Startup();si.cb=Marshal.SizeOf(si);si.desktop=station+"\\"+desk;
         string app=Process.GetCurrentProcess().MainModule.FileName;Proc pi;
-        if(!CreateProcess(app,new StringBuilder("\""+app+"\" "+(richOnly?"--rich-child":"--child")),IntPtr.Zero,IntPtr.Zero,true,0,IntPtr.Zero,null,ref si,out pi)){Console.WriteLine("CreateProcess "+Marshal.GetLastWin32Error());return 2;}
-        if(WaitForSingleObject(pi.handle,20000)!=0)return 3;uint code;GetExitCodeProcess(pi.handle,out code);return (int)code;
+        if(!CreateProcess(app,new StringBuilder("\""+app+"\" "+(restart?"--restart-child":richOnly?"--rich-child":"--child")),IntPtr.Zero,IntPtr.Zero,true,0,IntPtr.Zero,null,ref si,out pi)){Console.WriteLine("CreateProcess "+Marshal.GetLastWin32Error());return 2;}
+        if(WaitForSingleObject(pi.handle,35000)!=0)return 3;uint code;GetExitCodeProcess(pi.handle,out code);return (int)code;
     }
     // Exercise editor navigation against local WinForms controls without
     // moving the user's focus or writing the real clipboard.
@@ -351,6 +351,14 @@ internal static class Check {
     }
     [STAThread] public static int Main(string[] args) {
         Console.OutputEncoding=Encoding.UTF8;
+        if(args.Length==1&&args[0]=="--updates")return UpdateChecks.Run();
+        if(args.Length==1&&args[0]=="--update-live")return UpdateChecks.Live();
+        if(args.Length==1&&args[0]=="--update-restart")return Isolate(false,true);
+        if(args.Length==1&&args[0]=="--restart-child"){
+            var flags=new int[3];uint needed;
+            if(!ObjectFlags(GetProcessWindowStation(),1,flags,12,out needed)||(flags[2]&1)!=0)return 2;
+            return UpdateChecks.Restart();
+        }
         if(args.Length==1&&args[0]=="--compat"){Compatibility();Console.WriteLine(count+" compatibility checks; "+fail+" failures.");return fail==0?0:1;}
         if(args.Length==1&&args[0]=="--keyboard")return KeyboardChecks.SelectionRules();
         if(args.Length==1&&args[0]=="--keyboard-window")return KeyboardChecks.Run(false);

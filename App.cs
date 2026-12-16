@@ -3,21 +3,37 @@ using System.Drawing;
 using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
+using System.Threading.Tasks;
 
 [assembly:AssemblyTitle("KeyFlip")]
 [assembly:AssemblyProduct("KeyFlip")]
 [assembly:AssemblyDescription("Persian and US English keyboard layout converter for a selection or current line")]
-[assembly:AssemblyVersion("1.4.5.0")]
+[assembly:AssemblyVersion("1.4.6.0")]
 
 namespace KeyFlip {
 internal static class Program {
-    [STAThread] static void Main() {
-        bool first;
+    internal static readonly Version Version=Assembly.GetExecutingAssembly().GetName().Version;
+    [STAThread] static void Main(string[] args) {
+        bool first;Guid transaction;
+        using(var ready=WindowsUpdate.Pending(args,out transaction))
         using(var mutex=new Mutex(true,@"Local\KeyFlipFA.v1",out first)) {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            if(!first){Show("یک نسخه از KeyFlip کنار ساعت فعال است. برای اجرای نسخهٔ تازه، از منوی نسخهٔ قبلی «خروج» را بزن.");return;}
-            try{using(var tray=new Tray())Application.Run(tray);}catch(Exception e){Show(e.Message);}
+            if(!first&&ready==null){Show("یک نسخه از KeyFlip کنار ساعت فعال است. برای اجرای نسخهٔ تازه، از منوی نسخهٔ قبلی «خروج» را بزن.");return;}
+            try{
+                using(var tray=new Tray(ready!=null)){
+                    if(ready!=null){
+                        EventHandler loaded=null;
+                        loaded=(s,e)=>{
+                            Application.Idle-=loaded;
+                            ready.Set();
+                            var cleanup=WindowsUpdate.RemoveBackup(Application.ExecutablePath,transaction);
+                        };
+                        Application.Idle+=loaded;
+                    }
+                    Application.Run(tray);
+                }
+            }catch(Exception e){if(ready==null)Show(e.Message);}
         }
     }
     internal static void Show(string msg){MessageBox.Show(msg,"KeyFlip",MessageBoxButtons.OK,MessageBoxIcon.Information,MessageBoxDefaultButton.Button1,MessageBoxOptions.RtlReading|MessageBoxOptions.RightAlign);}
@@ -65,16 +81,19 @@ internal sealed class Tray:ApplicationContext {
     readonly ContextMenuStrip menu;
     readonly Icon art;
     readonly ToolStripMenuItem start,exit,profiles;
+    const string UpdateLabel="بررسی و نصب به‌روزرسانی از GitHub";
+    readonly ToolStripMenuItem update=new ToolStripMenuItem(UpdateLabel);
+    bool updating,installing;
     readonly ToolStripMenuItem[] shortcuts=new ToolStripMenuItem[HotWindow.Names.Length];
     readonly ToolStripMenuItem last=new ToolStripMenuItem("هنوز میان‌بری دریافت نشده"){Enabled=false};
     readonly System.Windows.Forms.Timer retry=new System.Windows.Forms.Timer{Interval=15000};
     bool busy=false;
     Manual manual;
-    internal Tray(){
+    internal Tray(bool updated=false){
         SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
         win=new HotWindow();win.Pressed+=OnHotkey;win.SmartPressed+=OnSmart;
         menu=new ContextMenuStrip{RightToLeft=RightToLeft.Yes,ShowImageMargin=false,ShowCheckMargin=true};
-        var title=new ToolStripMenuItem("KeyFlip 1.4.5"){Enabled=false};
+        var title=new ToolStripMenuItem("KeyFlip "+Program.Version.ToString(3)){Enabled=false};
         menu.Items.Add(title);menu.Items.Add(new ToolStripSeparator());
         foreach(int i in new[]{0,3,4,1,2}){
             int bit=1<<i;
@@ -97,15 +116,17 @@ internal sealed class Tray:ApplicationContext {
         for(int i=0;i<ids.Length;i++){string key=ids[i];var item=new ToolStripMenuItem(labels[i]){Tag=key};item.Click+=(s,e)=>Safe(()=>Options.Mode=key);profiles.DropDownItems.Add(item);}
         menu.Items.Add(profiles);
         start=new ToolStripMenuItem("اجرا با ورود به ویندوز"); start.Click+=(s,e)=>Safe(()=>Options.Startup=!Options.Startup);menu.Items.Add(start);
+        update.Click+=(s,e)=>CheckForUpdates();menu.Items.Add(update);
         menu.Items.Add(new ToolStripSeparator());
-        exit=new ToolStripMenuItem("خروج"); exit.Click+=(s,e)=>{if(!busy)ExitThread();};menu.Items.Add(exit);
-        menu.Opening+=(s,e)=>{start.Checked=Options.Startup;exit.Enabled=!busy;foreach(ToolStripMenuItem i in profiles.DropDownItems)i.Checked=(string)i.Tag==Options.Mode;};
+        exit=new ToolStripMenuItem("خروج"); exit.Click+=(s,e)=>{if(!busy&&!installing)ExitThread();};menu.Items.Add(exit);
+        menu.Opening+=(s,e)=>{e.Cancel=installing;start.Checked=Options.Startup;exit.Enabled=!busy&&!installing;update.Enabled=!busy&&!updating;foreach(ToolStripMenuItem i in profiles.DropDownItems)i.Checked=(string)i.Tag==Options.Mode;};
         art=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         icon=new NotifyIcon{Icon=art??SystemIcons.Application,ContextMenuStrip=menu,Visible=true};
-        icon.DoubleClick+=(s,e)=>ManualWindow();
+        icon.DoubleClick+=(s,e)=>{if(!installing)ManualWindow();};
         UpdateKeys();
         retry.Tick+=(s,e)=>{if((win.Active|win.Disabled)!=HotWindow.All)UpdateKeys();};retry.Start();
-        if((win.Active&9)!=0)Tip(icon.Text+"\nبرای تنظیم میان‌برها روی آیکون کنار ساعت راست‌کلیک کن.");
+        if(updated)Tip("نسخهٔ "+Program.Version.ToString(3)+" نصب شد و آمادهٔ استفاده است.");
+        else if((win.Active&9)!=0)Tip(icon.Text+"\nبرای تنظیم میان‌برها روی آیکون کنار ساعت راست‌کلیک کن.");
         else if((win.Disabled&9)!=9)Tip("میان‌بر تبدیل آزاد نیست. هر ۱۵ ثانیه دوباره امتحان می‌کنم.");
     }
     void UpdateKeys(){
@@ -118,7 +139,45 @@ internal sealed class Tray:ApplicationContext {
                 (ok?"":(win.Disabled&(1<<i))!=0?"    (خاموش)":"    (در دسترس نیست)");
             if(ok&&line)direct+=(direct.Length==0?"":" / ")+HotWindow.Names[i];
         }
-        icon.Text="KeyFlip 1.4.5 | "+(direct==""?"میان‌بر تبدیل غیرفعال است":direct)+((win.Active&16)!=0?" | Ctrl+Alt+J":"");
+        icon.Text="KeyFlip "+Program.Version.ToString(3)+" | "+(direct==""?"میان‌بر تبدیل غیرفعال است":direct)+((win.Active&16)!=0?" | Ctrl+Alt+J":"");
+    }
+    bool ReadyToUpdate(){
+        if(!busy&&(manual==null||manual.IsDisposed))return true;
+        Program.Show("برای حفظ نوشته‌ها، ابتدا تبدیل جاری را تمام کن و پنجرهٔ تبدیل دستی را ببند. سپس دوباره به‌روزرسانی را بزن.");
+        return false;
+    }
+    async void CheckForUpdates(){
+        if(updating||!ReadyToUpdate())return;
+        updating=true;update.Enabled=false;
+        bool finished=false;int savedKeys=0;
+        try{
+            update.Text="در حال بررسی GitHub…";Tip(update.Text);
+            var latest=await Task.Run((Func<WindowsUpdate>)WindowsUpdate.Latest);
+            if(IsDisposed)return;
+            if(latest==null){Program.Show("نسخهٔ پایدار ویندوز در GitHub پیدا نشد.");return;}
+            if(!latest.IsNewer(Program.Version)){
+                Program.Show("نسخهٔ "+Program.Version.ToString(3)+" روی سیستم تو به‌روز است.");return;
+            }
+            if(!ReadyToUpdate())return;
+            update.Text="در حال دریافت نسخهٔ "+latest.Version.ToString(3)+"…";Tip(update.Text);
+            byte[] data=await Task.Run((Func<byte[]>)latest.Download);
+            if(IsDisposed||!ReadyToUpdate())return;
+            string path=Application.ExecutablePath;
+            savedKeys=win.Disabled;installing=true;busy=true;
+            win.Disabled=HotWindow.All;win.RefreshKeys();
+            finished=await Task.Run(()=>latest.Install(path,Program.Version,data,id=>WindowsUpdate.Start(path,id)));
+            if(finished)ExitThread();
+            else Program.Show("نسخهٔ تازه اجرا نشد. نسخهٔ قبلی بازگردانده شد.");
+        }catch(System.Net.WebException){Program.Show("ارتباط با GitHub برقرار نشد. اینترنت را بررسی کن و کمی بعد دوباره امتحان کن.");}
+        catch(System.IO.InvalidDataException){Program.Show("اعتبار فایل یا شمارهٔ نسخه تأیید نشد. فایل دانلودشده اجرا نشد.");}
+        catch(UnauthorizedAccessException){Program.Show("اجازهٔ جایگزینی فایل در این پوشه وجود ندارد. از پوشهٔ برنامه‌های حساب کاربری خودت استفاده کن.");}
+        catch(Exception){Program.Show("به‌روزرسانی کامل نشد. نسخهٔ فعال را بررسی کن و دوباره امتحان کن.");}
+        finally{
+            if(!finished&&!IsDisposed){
+                if(installing){win.Disabled=savedKeys;UpdateKeys();installing=false;busy=false;}
+                updating=false;update.Text=UpdateLabel;update.Enabled=true;
+            }
+        }
     }
     void Received(){
         last.Text="آخرین میان‌بر دریافتی    ‎"+HotWindow.Names[win.LastId-1]+"    "+DateTime.Now.ToString("HH:mm:ss");
@@ -168,7 +227,9 @@ internal sealed class Tray:ApplicationContext {
         }catch(InvalidOperationException ex){SmartNotice(ex.Message);}
         catch(Exception){SmartNotice("خواندن یا بررسی پیش‌نویس کامل نشد. از منوی کنار ساعت «آزمایش اصلاح هوشمند» را باز کن و متن را در آن بچسبان.");}
     }
+    bool IsDisposed;
     protected override void Dispose(bool disposing){
+        IsDisposed=true;
         if(disposing){retry.Dispose();icon.Visible=false;icon.Dispose();win.Dispose();menu.Dispose();if(art!=null)art.Dispose();if(manual!=null)manual.Dispose();}
         base.Dispose(disposing);
     }
