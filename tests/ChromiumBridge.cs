@@ -16,8 +16,10 @@ internal sealed class ChromiumBridge:IChatBox {
     }
     internal static int Test(){
         var h=new ChatHint{Left=Unpack(Console.ReadLine()),Right=Unpack(Console.ReadLine()),Whole=Unpack(Console.ReadLine())};
-        bool unknown=Console.ReadLine()=="1";
-        string status=ChatLine.Run(new ChromiumBridge(),h,unknown,new Layout(false),false).GetAwaiter().GetResult();
+        string mode=Console.ReadLine();
+        var box=new ChromiumBridge();var map=new Layout(false);
+        string status=(mode=="2"?ChatLine.SelectionOnly(box,null,map,false):
+            ChatLine.Run(box,h,mode=="1",map,false)).GetAwaiter().GetResult();
         Console.WriteLine("done "+Pack(status));return status==null?0:1;
     }
 }

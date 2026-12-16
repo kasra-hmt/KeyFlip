@@ -139,6 +139,58 @@ internal sealed class Selection {
     }
 }
 internal static class ActionEngine {
+    internal static Task<string> Shortcut(IntPtr w,Target t,int id,Action<string> save=null){
+        if(id==5)return SelectionOnly(w,t,save);
+        return Run(w,t,true,id==4);
+    }
+    internal const string SelectFirst="فقط قسمت اشتباه را انتخاب کن و Ctrl+Alt+J را بزن.";
+    internal const string PasteManually="نتیجه کپی شد. اگر متن عوض نشده، روی همان انتخاب Ctrl+V بزن.";
+    static async Task<string> SelectionOnly(IntPtr w,Target t,Action<string> save){
+        if(!t.Same()||t.IsShell())return SelectFirst;
+        int a=0,b=0;
+        Selection field=null;
+        uint baseline=Clip.GetClipboardSequenceNumber();
+        if(t.Native){
+            if((Win.GetWindowLongW(t.Field,-16)&(0x20|0x800))!=0)return "این کادر رمز عبور یا فقط خواندنی است.";
+            if(!Win.Range(t.Field,out a,out b)||b<=a)return SelectFirst;
+        }else{
+            field=await Probe((Func<Selection>)Selection.Inspect);
+            if(field.Stop!=null)return field.Stop;
+            if(field.Element==null||!field.EditableFocus&&!field.CanAutoLine||
+                !field.EditableFocus&&(field.BrowserProvider||t.Chromium()))return SelectFirst;
+        }
+        for(int i=0;Win.Modifiers()||Win.GetAsyncKeyState(74)<0;i++){
+            if(i>=100||!t.Same()||Win.GetAsyncKeyState(1)<0||Win.GetAsyncKeyState(2)<0)return ChatLine.Changed;
+            await Task.Delay(15);
+        }
+        if(!t.Same()||baseline!=Clip.GetClipboardSequenceNumber())return ChatLine.Changed;
+        var map=new Layout(Options.Standard(t.HKL));
+        bool fa=KeyboardLanguage.IsPersian(t.HKL);
+        if(!t.Native){
+            if(!await Probe(()=>field.Same(Selection.Inspect())))return ChatLine.Changed;
+            using(var port=new WindowsChat(w,t,field)){
+                return await port.SelectionOnly(map,fa,baseline);
+            }
+        }
+        // Native EDIT exposes exact offsets even when its accessibility provider is unavailable.
+        if(!Win.At(t.Field,a,b))return ChatLine.Changed;
+        var draft=await SmartDraft.Capture(w,t);
+        if(draft.Whole||string.IsNullOrEmpty(draft.Source)||!Win.At(t.Field,a,b))return SelectFirst;
+        bool reverse=map.FromPersian(draft.Source,fa);
+        string value=map.Convert(draft.Source,reverse);
+        if(value==draft.Source)return "متن انتخاب‌شده نیازی به تبدیل نداشت.";
+        if(!Win.FitsReplacement(t.Field,a,b,value))return Win.TooLong;
+        if(!t.Same()||Win.Modifiers()||!Win.At(t.Field,a,b))return ChatLine.Changed;
+        bool copied=true;
+        try{if(save!=null)save(value);else Clip.PutResult(w,baseline,value);}
+        catch(InvalidOperationException){copied=false;}
+        if(!t.Same()||Win.Modifiers()||!Win.At(t.Field,a,b))return ChatLine.Changed;
+        if(!Win.Replace(t.Field,value))return copied?PasteManually:ChatLine.Changed;
+        int x,y;
+        if(!Win.Range(t.Field,out x,out y)||x!=y||x<=a)return copied?PasteManually:ChatLine.Changed;
+        string notice=await KeyboardLanguage.AfterEdit(t,reverse,map.Standard);
+        return notice??(copied?null:"انتخاب تبدیل شد. کلیپ‌بورد در دسترس نبود.");
+    }
     internal static bool CanNavigate(Selection field,bool hasCaret){
         return field!=null&&field.Stop==null&&(field.EditableFocus||!field.BrowserProvider&&(field.CanAutoLine||hasCaret));
     }
@@ -204,7 +256,8 @@ internal static class ActionEngine {
             using(var port=new WindowsChat(w,t,pre)){
                 var map=new Layout(Options.Standard(t.HKL));bool fa=KeyboardLanguage.IsPersian(t.HKL);
                 if(pre.Range!=null&&!pre.Collapsed){
-                    string s=await port.Read();if(string.IsNullOrEmpty(s))return ChatLine.Changed;
+                    if(!await Probe(()=>pre.Same(inspect())))return ChatLine.Changed;
+                    string s=pre.Text;if(string.IsNullOrEmpty(s))return ChatLine.Changed;
                     return await ChatLine.ConvertSelection(port, s, map, fa);
                 }
                 if(pre.Collapsed&&!await Probe(()=>pre.Same(inspect())))return ChatLine.Changed;

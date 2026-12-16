@@ -66,7 +66,11 @@ async function connect(url){
  ['wrapped Persian',longFa,long,38],['explicit selection','ABC sghl DEF','ABC سلام DEF',4,4],
  ['no range provider','sghl','سلام',2,0,'unknown'],['no paragraph hint','اثممخ','hello',2,0,'visual'],
  ['single wrapped draft',long,longFa,38,0,'whole'],['emoji','🙂 sghl','🙂 سلام',5],
- ['right-to-left','اثممخ','hello',2,0,'rtl'],['reverse selection','ABC اثممخ DEF','ABC hello DEF',4,5]
+ ['right-to-left','اثممخ','hello',2,0,'rtl'],['reverse selection','ABC اثممخ DEF','ABC hello DEF',4,5],
+ ['backup fragment','درست sghl o,f isjd درست','درست سلام خوب هستی درست',5,13,'backup'],
+ ['backup reverse','keep اثممخ here','keep hello here',5,5,'backup'],
+ ['backup empty selection','keep sghl here','keep sghl here',5,0,'backup'],
+ ['backup moved','keep sghl here','keep sghl here',5,4,'backup']
  ];
  let failed=0,checked=0;
  if(adapter){
@@ -81,7 +85,7 @@ async function connect(url){
  for(const tag of ['contenteditable','textarea','search','combobox']) for(const [name,src,dst,at,manual=0,mode=''] of cases){
    const search=tag==='search'||tag==='combobox';
    if(process.env.KEYFLIP_TEST_ONLY&&!name.includes(process.env.KEYFLIP_TEST_ONLY))continue;
-   if(search&&!['caret at end','blank','reverse Persian','explicit selection','single wrapped draft','reverse selection'].includes(name))continue;
+   if(search&&mode!=='backup'&&!['caret at end','blank','reverse Persian','explicit selection','single wrapped draft','reverse selection'].includes(name))continue;
    const rows=mode==='whole'||search?[src]:['keep this',src,'keep that'],row=rows.length===1?0:1;
    await js('('+function(tag,rows,row,at,manual,rtl){
      document.body.innerHTML='<p>Untouched heading</p><input id="neighbor" value="keep me">';
@@ -118,10 +122,12 @@ async function connect(url){
    checked++;const runner=cp.spawn(path.join(__dirname,'Check.exe'),['--chat-bridge'],{stdio:['pipe','pipe','inherit'],windowsHide:true});
    const write=s=>runner.stdin.write(s+'\n');
    const hint=windowsHint||((!manual&&!['unknown','visual','whole'].includes(mode))?[src.slice(0,at),src.slice(at),null]:[null,null,mode==='whole'?src:null]);
-   for(const s of hint)write(pack(s));write(adapter||manual||mode==='unknown'?'1':'0');
-   let status='no reply';
+   for(const s of hint)write(pack(s));write(mode==='backup'?'2':adapter||manual||mode==='unknown'?'1':'0');
+   let status='no reply',reads=0;
    for await(const line0 of readline.createInterface({input:runner.stdout})){
       const line=line0.replace(/^\uFEFF/,''); const [op,a,b]=line.split(' ');
+      if(mode==='backup'&&['key','move','precise'].includes(op)){runner.kill();throw Error('Backup tried to navigate in '+name);}
+      if(op==='read'&&name==='backup moved'&&++reads===2)await js("if ('value' in box) box.setSelectionRange(0,4); else getSelection().collapseToStart()");
       if((op==='key'&&a==='All')||(src===''&&['key','move','precise','put'].includes(op))){runner.kill();throw Error('Unsafe action in '+tag+' '+name);}
       if(op==='precise'){
          if(await text()!==unpack(a)){write('unsupported');continue;}
@@ -135,7 +141,8 @@ async function connect(url){
       else if(op==='done'){status=unpack(a);break;}else throw Error('unexpected '+line);
    }
    runner.stdin.end();let expected=[...rows];expected[row]=dst;
-   const actual=await text(),ok=status===null&&actual===expected.join('\n')&&await js("window.enters===0&&document.activeElement===box&&neighbor.value==='keep me'&&neighbor.selectionStart===neighbor.selectionEnd");
+   const refused=name==='backup moved'||name==='backup empty selection';
+   const actual=await text(),ok=(refused?status!=null&&status!=='no reply':status===null)&&actual===expected.join('\n')&&await js("window.enters===0&&document.activeElement===box&&neighbor.value==='keep me'&&neighbor.selectionStart===neighbor.selectionEnd");
    if(!ok){failed++;console.log('FAIL',tag,name,JSON.stringify({status,actual}));}
  }
  console.log(checked+' Chromium composer cases, '+failed+' failures.');if(failed)process.exitCode=1;

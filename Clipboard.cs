@@ -37,6 +37,14 @@ internal sealed class Clip : IDisposable {
     static bool Bookkeeping(string s) {
         return s=="Ole Private Data"||s=="DataObject"||s=="ClipboardDataObjectInterface"||s=="Ole Clipboard Persist On Flush";
     }
+    // Explicit backup command leaves a plain-text copy for manual paste.
+    internal static void PutResult(IntPtr window,uint baseline,string value){
+        using(var clip=new Clip(window)){
+            uint? written=null;
+            try{clip.Publish(value,baseline,ref written);}
+            catch{if(written.HasValue)clip.Restore(written.Value);throw;}
+        }
+    }
     internal Clip(IntPtr w) {
         Window=w;Open();
         try {

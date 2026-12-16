@@ -2,14 +2,16 @@
 
 Fix text typed with the wrong Persian or English keyboard layout on Windows, Linux and macOS. Press **F10** to convert the selection or current line. Windows users can also press **Ctrl+Alt+K** to avoid laptop function keys. Use **Ctrl+F10** to review individual words in a mixed draft.
 
+On Windows, highlight only the mistyped fragment and press **Ctrl+Alt+J**. This shortcut never selects a line automatically. It replaces the selection in place and leaves the converted text on the clipboard when available, replacing its previous contents. If an editor blocks automatic paste, check the selection before using **Ctrl+V**.
+
 | Platform | Download | Setup |
 |---|---|---|
-| Windows 10 and 11 | [KeyFlip.exe](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.3/KeyFlip.exe) | [Windows](Readme-fa.txt) |
+| Windows 10 and 11 | [KeyFlip.exe](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.4/KeyFlip.exe) | [Windows](Readme-fa.txt) |
 | macOS 13+ · Apple silicon and Intel | [KeyFlip.app in ZIP](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/KeyFlip-macOS-1.4.2.zip) | [macOS](macos/README.md) |
 | Ubuntu and Debian | [Debian package](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/keyflip_1.4.2-1_all.deb) | [X11 and Wayland](linux/README.md) |
 | Other Linux distributions | [Portable archive](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/KeyFlip-Linux-1.4.2.tar.gz) | [Dependencies](linux/README.md#portable-build) |
 
-The Mac build is ad hoc signed and has not been notarized by Apple. The GNOME Wayland extension is experimental. Release notes and SHA-256 checksums are available for [Windows 1.4.3](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.3) and [macOS and Linux 1.4.2](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.2).
+The Windows executable is unsigned and may trigger Microsoft SmartScreen. The Mac build is ad hoc signed and has not been notarized by Apple. The GNOME Wayland extension is experimental. Release notes and SHA-256 checksums are available for [Windows 1.4.4](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.4) and [macOS and Linux 1.4.2](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.2).
 
 <div dir="rtl">
 
@@ -32,7 +34,8 @@ The Mac build is ad hoc signed and has not been notarized by Apple. The GNOME Wa
 ### میان‌برها
 
 - **F10** متن انتخاب‌شده یا خط جاری را تبدیل می‌کند و زبان کیبورد را با نتیجه هماهنگ می‌کند.
-- در نسخهٔ ویندوز ۱٫۴٫۳ می‌توانی همین کار را با **Ctrl+Alt+K** انجام بدهی. برای فعال و غیرفعال کردن هر میان‌بر، روی آیکون KeyFlip کنار ساعت راست‌کلیک کن.
+- در ویندوز می‌توانی همین کار را با **Ctrl+Alt+K** انجام بدهی. برای فعال و غیرفعال کردن هر میان‌بر، روی آیکون KeyFlip کنار ساعت راست‌کلیک کن.
+- **Ctrl+Alt+J** در ویندوز فقط قسمت انتخاب‌شده را تبدیل می‌کند و سراغ کل خط نمی‌رود. اگر کلیپ‌بورد در دسترس باشد، نتیجه جای محتوای قبلی آن را می‌گیرد. اگر چسباندن خودکار انجام نشد، انتخاب را بررسی کن و **Ctrl+V** بزن.
 - **Ctrl+F10** یا **Ctrl+Alt+Space** واژه‌های مشکوک را در بخش انتخاب‌شده یا کل کادر نوشتن نشان می‌دهد. پیشنهادها را مرور کن و «اعمال تغییرها» را بزن.
 - در مک از **Control+F10** یا **Control+Option+Space** برای بررسی واژه‌ها استفاده کن.
 

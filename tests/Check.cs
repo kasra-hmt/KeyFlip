@@ -246,17 +246,17 @@ internal static class Check {
     }
     static void RegistrationChecks() {
         using(var registered=new HotWindow(false)){
-            registered.Disabled=7;registered.RefreshKeys();
-            Eq("8",registered.Active.ToString(),"alternative can register independently");
-            registered.Disabled=15;registered.RefreshKeys();
+            registered.Disabled=HotWindow.All^16;registered.RefreshKeys();
+            Eq("16",registered.Active.ToString(),"backup can register independently");
+            registered.Disabled=HotWindow.All;registered.RefreshKeys();
             Eq("0",registered.Active.ToString(),"alternative released");
             using(var other=new HotWindow(false)){
-                other.Disabled=7;other.RefreshKeys();
-                registered.Disabled=7;registered.RefreshKeys();
+                other.Disabled=HotWindow.All^16;other.RefreshKeys();
+                registered.Disabled=HotWindow.All^16;registered.RefreshKeys();
                 Eq("0",registered.Active.ToString(),"respect other owner");
             }
             registered.RefreshKeys();
-            Eq("8",registered.Active.ToString(),"retry when available");
+            Eq("16",registered.Active.ToString(),"retry when available");
         }
     }
     static void WindowsChecks() {
@@ -269,6 +269,7 @@ internal static class Check {
             int hits=0;h.Pressed+=()=>hits++;PostMessage(h.Handle,0x312,(IntPtr)1,IntPtr.Zero);Application.DoEvents();Eq("1",hits.ToString(),"F10 message route");
             PostMessage(h.Handle,0x312,(IntPtr)4,IntPtr.Zero);Application.DoEvents();Eq("2",hits.ToString(),"Ctrl+Alt+K message route");
             PostMessage(h.Handle,0x312,(IntPtr)2,IntPtr.Zero);Application.DoEvents();Eq("2",hits.ToString(),"smart key stays separate");
+            PostMessage(h.Handle,0x312,(IntPtr)5,IntPtr.Zero);Application.DoEvents();Eq("3",hits.ToString(),"selection-only shortcut reaches direct converter");
             var d=new DataObject();d.SetData(DataFormats.UnicodeText,"previous");d.SetData(DataFormats.Rtf,"{\\rtf1 previous}");Clipboard.SetDataObject(d,true);
             using(var clip=new Clip(h.Handle)){uint? own=null;clip.Publish("سلام",clip.Baseline,ref own);Eq("سلام",Clipboard.GetText(),"clipboard transfer");clip.Restore(own.Value);Eq("previous",Clipboard.GetText(),"restore text");Eq("{\\rtf1 previous}",(string)Clipboard.GetData(DataFormats.Rtf),"restore RTF");}
             using(var clip=new Clip(h.Handle)){uint? own=null;clip.Publish("temp",clip.Baseline,ref own);Clipboard.SetText("new copy");clip.Restore(own.Value);Eq("new copy",Clipboard.GetText(),"respect newer copy");}
@@ -291,6 +292,36 @@ internal static class Check {
                 Application.Run(form);
             }
         }
+    }
+    static async Task BackupChecks(HotWindow h,TextBox field){
+        string before=new string('x',3200)+"\r\nمتن درست ",after=" بقیه درست است\r\nkeep this";
+        string saved="previous";
+        Action<string> save=s=>saved=s;
+        var target=new Target(field);
+        field.Text="keep sghl unchanged";field.Select(6,0);
+        await ActionEngine.Shortcut(h.Handle,target,5,save);
+        Eq("keep sghl unchanged",field.Text,"backup must never fall back to a line");
+        Eq("previous",saved,"no result without selection");
+        string[] from={"اثممخ","sghl o,f isjd","sghl\r\nnkdh"},to={"hello","سلام خوب هستی","سلام\r\nدنیا"};
+        for(int i=0;i<from.Length;i++){
+            field.Text=before+from[i]+after;field.Select(before.Length,from[i].Length);
+            Eq("",await ActionEngine.Shortcut(h.Handle,target,5,save)??"","backup status");
+            Eq("True",(field.Text==before+to[i]+after).ToString(),"replace just selected fragment");
+            Eq(to[i],saved,"result retained for manual paste");
+            field.Undo();
+            Eq("True",(field.Text==before+from[i]+after).ToString(),"one undo restores only this edit");
+        }
+        field.Text="abc sghl def";field.Select(4,4);
+        await ActionEngine.Shortcut(h.Handle,target,5,s=>{throw new InvalidOperationException("clipboard unavailable");});
+        Eq("abc سلام def",field.Text,"native selection can be replaced when clipboard is unavailable");
+        field.Text="abc sghl def";field.Select(4,4);
+        await ActionEngine.Shortcut(h.Handle,target,5,s=>field.Select(0,3));
+        Eq("abc sghl def",field.Text,"do not write to a moved selection");
+        field.Text="keep sghl unchanged";field.Select(5,4);field.ReadOnly=true;saved="untouched";
+        await ActionEngine.Shortcut(h.Handle,target,5,save);
+        Eq("keep sghl unchanged",field.Text,"respect read-only field");
+        Eq("untouched",saved,"no result for read-only edit");
+        field.ReadOnly=false;
     }
     [STAThread] public static int Main(string[] args) {
         Console.OutputEncoding=Encoding.UTF8;
@@ -348,6 +379,10 @@ internal static class Check {
                 form.Shown+=(s,e)=>form.BeginInvoke((Action)(async ()=>{
                     try{
                         form.Activate();edit.Focus();await Task.Delay(180);
+                        if(fixture){
+                            try{await BackupChecks(h,edit);}
+                            catch(Exception error){Console.WriteLine("Backup checks failed "+error.Message);fail++;}
+                        }
                         string wrapped=string.Join(" ",new string[]{"sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl"});
                         string[] inputs={"first sghl last","first سلام last","one\r\nsghl\r\nthree","one\r\nاثممخ\r\nthree","sghl\r\nnext","prev\r\nsghl","prev\r\n\r\nnext","prev\r\n","", "pre\r\n"+wrapped+"\r\npost","AA sghl\r\nnkdh BB","solo"};
                         string[] outputs={"first سلام last","first sghl last","one\r\nسلام\r\nthree","one\r\nhello\r\nthree","سلام\r\nnext","prev\r\nسلام","prev\r\n\r\nnext","prev\r\n","","pre\r\n"+wrapped.Replace("sghl","سلام")+"\r\npost","AA سلام\r\nدنیا BB","سخمخ"};
@@ -375,7 +410,7 @@ internal static class Check {
         }
         if(args.Length>0 && args[0]=="--hotkey"){using(var h=new HotWindow()){
             Console.WriteLine("Registered mask "+h.Active+" / disabled "+h.Disabled);
-            return (h.Active|h.Disabled)==15?0:1;
+            return (h.Active|h.Disabled)==HotWindow.All?0:1;
         }}
         if(args.Length>0 && args[0]=="--windows")return Isolate();
         if(args.Length>0 && args[0]=="--child") {

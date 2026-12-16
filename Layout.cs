@@ -60,7 +60,7 @@ internal sealed class Layout {
 }
 internal static class Options {
     internal static int DisabledKeys {
-        get { using(var k=Registry.CurrentUser.OpenSubKey(Key)) return k==null?0:(k.GetValue("DisabledKeys") as int? ?? 0)&15; }
+        get { using(var k=Registry.CurrentUser.OpenSubKey(Key)) return k==null?0:(k.GetValue("DisabledKeys") as int? ?? 0)&HotWindow.All; }
         set { using(var k=Registry.CurrentUser.CreateSubKey(Key)) k.SetValue("DisabledKeys",value); }
     }
     const string Key=@"Software\KeyFlipFA";

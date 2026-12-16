@@ -13,6 +13,15 @@ internal interface IChatBox {
     Task<string> ReplaceLine(string original, string value, bool fromPersian, bool standard);
 }
 internal static class ChatLine {
+    internal static string Canonical(string s){return s==null?null:s.Replace("\r\n","\n").Replace('\r','\n');}
+    internal static async Task<string> SelectionOnly(IChatBox box,string reported,Layout map,bool fa){
+        // A missing or changed selection must never trigger line navigation.
+        string source=await box.Read();
+        if(string.IsNullOrEmpty(source))return ActionEngine.SelectFirst;
+        if(reported!=null&&Canonical(reported)!=Canonical(source))return Changed;
+        if(Canonical(await box.Read())!=Canonical(source))return Changed;
+        return await ConvertSelection(box,source,map,fa);
+    }
     internal const string Changed="انتخاب کادر چت عوض شد. نشانگر را روی خط بگذار و دوباره F10 را بزن.";
     static bool Single(string s){return s!=null&&s.IndexOfAny(Selection.Breaks)<0;}
     static async Task<string> Visual(IChatBox box){
@@ -152,7 +161,8 @@ internal sealed class WindowsChat:IChatBox,IDisposable {
             if(temporary.Same(Selection.Inspect())&&field.FocusStillHere()&&target.Same()&&!Win.Modifiers())field.Range.Select();
         });}catch(Exception){}
     }
-    public Task<string> Read(){return Read(false);}
+    bool selectionOnly;
+    public Task<string> Read(){return Read(selectionOnly,selectionOnly);}
     internal Task<string> ReadExact(){return Read(true);}
     internal Task<string> Initial(){return Read(false,true);}
     internal bool HasClipboard(){return Clipboard()!=null;}
@@ -191,9 +201,37 @@ internal sealed class WindowsChat:IChatBox,IDisposable {
         // A copy in a verified editable browser textbox produced no new clipboard data.
         return c==null?null:"";
     }
+    internal async Task<string> SelectionOnly(Layout map,bool fa,uint baseline){
+        // Never navigate, select a line, or paste text from an earlier clipboard.
+        var c=Clipboard();
+        if(c!=null&&c.Baseline!=baseline)return ChangedClipboard;
+        if(field.Collapsed)return ActionEngine.SelectFirst;
+        if(c==null&&field.Range==null)return ActionEngine.SelectFirst;
+        selectionOnly=true;
+        return await ChatLine.SelectionOnly(this,field.Collapsed?null:field.Text,map,fa);
+    }
+    const string ChangedClipboard="کلیپ‌بورد تغییر کرد. متن را دوباره انتخاب کن.";
+    async Task<string> PasteSelection(string value,bool reverse,bool standard){
+        await Guard();
+        if(field.Range!=null&&!field.Collapsed){
+            var check=Task.Run(()=>field.Same(Selection.Inspect()));
+            if(await Task.WhenAny(check,Task.Delay(900))!=check||!await check)return ChatLine.Changed;
+        }
+        if(!target.Same()||Win.Modifiers())return ChatLine.Changed;
+        if(clip==null){
+            if(!Win.TypePlain(value))return "کلیپ‌بورد در دسترس نبود. از تبدیل دستی کنار ساعت استفاده کن.";
+            return await KeyboardLanguage.AfterPaste(target,field,reverse,standard)??"تبدیل انجام شد. کلیپ‌بورد در دسترس نبود.";
+        }
+        clip.Publish(value,owned??clip.Baseline,ref owned);
+        uint? result=owned;owned=null;
+        if(!target.Same()||Win.Modifiers()||Clip.GetClipboardSequenceNumber()!=result||Clip.GetClipboardOwner()!=owner)
+            return ChatLine.Changed;
+        if(!Win.Chord('V'))return ActionEngine.PasteManually;
+        return await KeyboardLanguage.AfterPaste(target,field,reverse,standard);
+    }
     async Task<bool> PasteChecked(string original,string value){
         string actual=await Read(true);
-        if(actual==null||actual.Replace("\r\n","\n").Replace('\r','\n')!=original.Replace("\r\n","\n").Replace('\r','\n'))return false;
+        if(actual==null||ChatLine.Canonical(actual)!=ChatLine.Canonical(original))return false;
         await Guard();
         Clip c=Clipboard();
         if(c==null)return Win.TypePlain(value);
@@ -207,6 +245,7 @@ internal sealed class WindowsChat:IChatBox,IDisposable {
         return true;
     }
     public async Task<string> ReplaceLine(string original, string value, bool fromPersian, bool standard) {
+        if(selectionOnly)return await PasteSelection(value,fromPersian,standard);
         if (!await PasteChecked(original, value)) return ChatLine.Changed;
         pasted=true;
         var hold = clip == null ? Task.FromResult(0) : Task.Delay(1000);

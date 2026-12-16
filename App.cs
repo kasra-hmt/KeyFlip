@@ -7,7 +7,7 @@ using System.Windows.Forms;
 [assembly:AssemblyTitle("KeyFlip")]
 [assembly:AssemblyProduct("KeyFlip")]
 [assembly:AssemblyDescription("Persian and US English keyboard layout converter for a selection or current line")]
-[assembly:AssemblyVersion("1.4.3.0")]
+[assembly:AssemblyVersion("1.4.4.0")]
 
 namespace KeyFlip {
 internal static class Program {
@@ -25,8 +25,9 @@ internal static class Program {
 internal sealed class HotWindow:NativeWindow,IDisposable {
     internal event Action Pressed;
     internal event Action SmartPressed;
-    internal static readonly string[] Names={"F10","Ctrl+F10","Ctrl+Alt+Space","Ctrl+Alt+K"};
-    static readonly uint[] Mods={0x4000,0x4002,0x4003,0x4003},Keys={0x79,0x79,0x20,0x4b};
+    internal static readonly string[] Names={"F10","Ctrl+F10","Ctrl+Alt+Space","Ctrl+Alt+K","Ctrl+Alt+J"};
+    internal static readonly int All=(1<<Names.Length)-1;
+    static readonly uint[] Mods={0x4000,0x4002,0x4003,0x4003,0x4003},Keys={0x79,0x79,0x20,0x4b,0x4a};
     readonly bool fixture;
     internal int Active { get; private set; }
     internal int Disabled,LastId;
@@ -48,7 +49,7 @@ internal sealed class HotWindow:NativeWindow,IDisposable {
             int id=m.WParam.ToInt32();
             if(id<1||id>Names.Length||(!fixture&&(Active&(1<<(id-1)))==0))return;
             LastId=id;
-            if((id==1||id==4)&&Pressed!=null){Pressed();return;}
+            if((id==1||id==4||id==5)&&Pressed!=null){Pressed();return;}
             if((id==2||id==3)&&SmartPressed!=null){SmartPressed();return;}
         }
         base.WndProc(ref m);
@@ -73,9 +74,9 @@ internal sealed class Tray:ApplicationContext {
         SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
         win=new HotWindow();win.Pressed+=OnHotkey;win.SmartPressed+=OnSmart;
         menu=new ContextMenuStrip{RightToLeft=RightToLeft.Yes,ShowImageMargin=false,ShowCheckMargin=true};
-        var title=new ToolStripMenuItem("KeyFlip 1.4.3"){Enabled=false};
+        var title=new ToolStripMenuItem("KeyFlip 1.4.4"){Enabled=false};
         menu.Items.Add(title);menu.Items.Add(new ToolStripSeparator());
-        foreach(int i in new[]{0,3,1,2}){
+        foreach(int i in new[]{0,3,4,1,2}){
             int bit=1<<i;
             var item=shortcuts[i]=new ToolStripMenuItem();
             item.Click+=(s,e)=>Safe(()=>{Options.DisabledKeys=win.Disabled^bit;win.Disabled^=bit;UpdateKeys();});
@@ -103,7 +104,7 @@ internal sealed class Tray:ApplicationContext {
         icon=new NotifyIcon{Icon=art??SystemIcons.Application,ContextMenuStrip=menu,Visible=true};
         icon.DoubleClick+=(s,e)=>ManualWindow();
         UpdateKeys();
-        retry.Tick+=(s,e)=>{if((win.Active|win.Disabled)!=15)UpdateKeys();};retry.Start();
+        retry.Tick+=(s,e)=>{if((win.Active|win.Disabled)!=HotWindow.All)UpdateKeys();};retry.Start();
         if((win.Active&9)!=0)Tip(icon.Text+"\nبرای تنظیم میان‌برها روی آیکون کنار ساعت راست‌کلیک کن.");
         else if((win.Disabled&9)!=9)Tip("میان‌بر تبدیل آزاد نیست. هر ۱۵ ثانیه دوباره امتحان می‌کنم.");
     }
@@ -113,11 +114,11 @@ internal sealed class Tray:ApplicationContext {
         for(int i=0;i<shortcuts.Length;i++){
             bool ok=(win.Active&(1<<i))!=0,line=i==0||i==3;
             shortcuts[i].Checked=ok;
-            shortcuts[i].Text=(line?"تبدیل متن    ":"اصلاح هوشمند    ")+"‎"+HotWindow.Names[i]+"‎"+
+            shortcuts[i].Text=(i==4?"فقط متن انتخاب‌شده    ":line?"تبدیل متن    ":"اصلاح هوشمند    ")+"‎"+HotWindow.Names[i]+"‎"+
                 (ok?"":(win.Disabled&(1<<i))!=0?"    (خاموش)":"    (در دسترس نیست)");
             if(ok&&line)direct+=(direct.Length==0?"":" / ")+HotWindow.Names[i];
         }
-        icon.Text="KeyFlip 1.4.3 | "+(direct==""?"میان‌بر تبدیل غیرفعال است":direct);
+        icon.Text="KeyFlip 1.4.4 | "+(direct==""?"میان‌بر تبدیل غیرفعال است":direct)+((win.Active&16)!=0?" | Ctrl+Alt+J":"");
     }
     void Received(){
         last.Text="آخرین میان‌بر دریافتی    ‎"+HotWindow.Names[win.LastId-1]+"    "+DateTime.Now.ToString("HH:mm:ss");
@@ -128,7 +129,7 @@ internal sealed class Tray:ApplicationContext {
     async void OnHotkey(){
         Received();
         if(busy)return;busy=true;
-        try{var t=new Target();string msg=await ActionEngine.Run(win.Handle,t,true,win.LastId==4);if(msg!=null)Tip(msg);}
+        try{var t=new Target();string msg=await ActionEngine.Shortcut(win.Handle,t,win.LastId);if(msg!=null)Tip(msg);}
         catch(InvalidOperationException ex){Tip(ex.Message);}
         catch(Exception){Tip("تبدیل در این برنامه انجام نشد. از منوی کنار ساعت، تبدیل دستی را باز کن.");}
         finally{busy=false;}
