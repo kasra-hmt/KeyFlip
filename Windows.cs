@@ -5,6 +5,7 @@ using System.Windows.Forms;
 
 namespace KeyFlip {
 internal static class Win {
+    internal static bool CapsLock { get {return Control.IsKeyLocked(Keys.CapsLock);} }
     [DllImport("user32.dll",SetLastError=true)] internal static extern bool RegisterHotKey(IntPtr w,int id,uint mods,uint vk);
     [DllImport("user32.dll")] internal static extern bool UnregisterHotKey(IntPtr w,int id);
     [DllImport("user32.dll")] internal static extern IntPtr GetForegroundWindow();

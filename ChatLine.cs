@@ -102,8 +102,8 @@ internal static class ChatLine {
     }
     internal static async Task<string> ConvertSelection(IChatBox box, string source, Layout map, bool fa) {
         if (string.IsNullOrEmpty(source)) return null;
-        bool fromPersian = map.FromPersian(source, fa);
-        string value = map.Convert(source, fromPersian);
+        bool fromPersian;
+        string value = map.ConvertTyped(source,fa,Win.CapsLock,out fromPersian);
         if (value == source) return null;
         return await box.ReplaceLine(source, value, fromPersian, map.Standard);
     }

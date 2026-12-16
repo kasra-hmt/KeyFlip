@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 namespace KeyFlip {
@@ -42,6 +43,66 @@ internal sealed class Layout {
         }
         if(fa!=en)return fa>en;
         return faSymbols==enSymbols ? currentIsFa : faSymbols>enSymbols;
+    }
+    // Keep file locations and links out of both direction detection and conversion.
+    static readonly Regex Location=new Regex(
+        @"(?<!\S)(?:https?://|www\.|[a-z]:[\\/]|\\\\|(?:\.{1,2}|~)?/)\S+",
+        RegexOptions.IgnoreCase|RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
+    internal string ConvertTyped(string text,bool currentIsFa,bool capsLock,out bool fromFa){
+        string prose=Location.Replace(text," ");
+        fromFa=FromPersian(prose,currentIsFa);
+        bool repair=false;
+        if(fromFa){
+            // Older versions interpreted a run of capital letters as shifted Persian keys.
+            int unusual=0;
+            foreach(char c in prose)if(c=='ـ'||c=='«'||c=='»'||(c>='\u064b'&&c<='\u065f'))unusual++;
+            if(unusual>=3&&unusual*6>=prose.Length){
+                string keys=Convert(prose,true);
+                int upper=0,lower=0;
+                foreach(char c in keys){
+                    if(c>='A'&&c<='Z')upper++;
+                    if(c>='a'&&c<='z')lower++;
+                }
+                if(upper>=4&&lower==0){
+                    string candidate=Convert(keys.ToLowerInvariant(),false);
+                    foreach(string part in candidate.Split((char[])null,StringSplitOptions.RemoveEmptyEntries)){
+                        if(part.Length>=3&&part.Length<=80&&WordBook.Instance.Value.Rank(part,true)>0){
+                            repair=true;fromFa=false;break;
+                        }
+                    }
+                }
+            }
+        }
+        string keysOnly=repair?Convert(prose,true):prose;
+        int capitals=0,small=0;
+        if(!fromFa)foreach(char c in keysOnly){
+            if(c>='A'&&c<='Z')capitals++;
+            if(c>='a'&&c<='z')small++;
+        }
+        // A whole uppercase phrase is still recognizable after Caps Lock is switched off.
+        // With no such evidence, preserve intentional Shift mappings, e.g. H for alef-madda.
+        bool fold=repair||(small==0&&capitals>=3)||(capsLock&&capitals>small*2);
+        bool reverse=fromFa;
+        Func<string,string> translate=part=>{
+            if(repair)part=Convert(part,true);
+            if(fold){
+                var keys=part.ToCharArray();
+                for(int i=0;i<keys.Length;i++){
+                    char c=keys[i];
+                    if(c>='A'&&c<='Z')keys[i]=char.ToLowerInvariant(c);
+                    else if(c>='a'&&c<='z')keys[i]=char.ToUpperInvariant(c);
+                }
+                part=new string(keys);
+            }
+            return Convert(part,reverse);
+        };
+        if(prose==text)return translate(text);
+        var result=new StringBuilder(text.Length);int index=0;
+        foreach(Match location in Location.Matches(text)){
+            result.Append(translate(text.Substring(index,location.Index-index)));
+            result.Append(location.Value);index=location.Index+location.Length;
+        }
+        result.Append(translate(text.Substring(index)));return result.ToString();
     }
     internal string Convert(string s,bool fromFa) {
         var b=new StringBuilder(s.Length);

@@ -68,6 +68,9 @@ async function connect(url){
  ['single wrapped draft',long,longFa,38,0,'whole'],['emoji','🙂 sghl','🙂 سلام',5],
  ['right-to-left','اثممخ','hello',2,0,'rtl'],['reverse selection','ABC اثممخ DEF','ABC hello DEF',4,5],
  ['backup fragment','درست sghl o,f isjd درست','درست سلام خوب هستی درست',5,13,'backup'],
+ ['all caps line','SGHL O,F ISJD','سلام خوب هستی',13],
+ ['mixed path','/opt/demo/report.html SGHL','/opt/demo/report.html سلام',22],
+ ['backup caps','keep SGHL here','keep سلام here',5,4,'backup'],
  ['backup reverse','keep اثممخ here','keep hello here',5,5,'backup'],
  ['backup empty selection','keep sghl here','keep sghl here',5,0,'backup'],
  ['backup moved','keep sghl here','keep sghl here',5,4,'backup']

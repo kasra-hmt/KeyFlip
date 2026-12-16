@@ -176,8 +176,8 @@ internal static class ActionEngine {
         if(!Win.At(t.Field,a,b))return ChatLine.Changed;
         var draft=await SmartDraft.Capture(w,t);
         if(draft.Whole||string.IsNullOrEmpty(draft.Source)||!Win.At(t.Field,a,b))return SelectFirst;
-        bool reverse=map.FromPersian(draft.Source,fa);
-        string value=map.Convert(draft.Source,reverse);
+        bool reverse;
+        string value=map.ConvertTyped(draft.Source,fa,Win.CapsLock,out reverse);
         if(value==draft.Source)return "متن انتخاب‌شده نیازی به تبدیل نداشت.";
         if(!Win.FitsReplacement(t.Field,a,b,value))return Win.TooLong;
         if(!t.Same()||Win.Modifiers()||!Win.At(t.Field,a,b))return ChatLine.Changed;
@@ -307,8 +307,8 @@ internal static class ActionEngine {
             }
             if(nativeAuto && selected.IndexOfAny(Selection.Breaks)>=0)return Selection.NeedSelection;
             var layout=new Layout(Options.Standard(t.HKL));
-            bool fromPersian=layout.FromPersian(selected,KeyboardLanguage.IsPersian(t.HKL));
-            string value=layout.Convert(selected,fromPersian);
+            bool fromPersian;
+            string value=layout.ConvertTyped(selected,KeyboardLanguage.IsPersian(t.HKL),Win.CapsLock,out fromPersian);
             if(value==selected)return null;
             if(!t.Same())return "پنجره عوض شد. متن دست‌نخورده ماند.";
             if(pre.Element!=null) {

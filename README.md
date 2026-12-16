@@ -4,14 +4,16 @@ Fix text typed with the wrong Persian or English keyboard layout on Windows, Lin
 
 On Windows, highlight only the mistyped fragment and press **Ctrl+Alt+J**. This shortcut never selects a line automatically. It replaces the selection in place and leaves the converted text on the clipboard when available, replacing its previous contents. If an editor blocks automatic paste, check the selection before using **Ctrl+V**.
 
+Windows 1.4.5 accounts for Caps Lock in direct conversion. For example, `SGHL O,F ISJD` becomes «سلام خوب هستی». KeyFlip also recognizes some earlier conversions filled with shifted punctuation. Detection is heuristic. Choose an explicit direction in the manual window to use the literal Shift mapping.
+
 | Platform | Download | Setup |
 |---|---|---|
-| Windows 10 and 11 | [KeyFlip.exe](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.4/KeyFlip.exe) | [Windows](Readme-fa.txt) |
+| Windows 10 and 11 | [KeyFlip.exe](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.5/KeyFlip.exe) | [Windows](Readme-fa.txt) |
 | macOS 13+ · Apple silicon and Intel | [KeyFlip.app in ZIP](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/KeyFlip-macOS-1.4.2.zip) | [macOS](macos/README.md) |
 | Ubuntu and Debian | [Debian package](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/keyflip_1.4.2-1_all.deb) | [X11 and Wayland](linux/README.md) |
 | Other Linux distributions | [Portable archive](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.2/KeyFlip-Linux-1.4.2.tar.gz) | [Dependencies](linux/README.md#portable-build) |
 
-The Windows executable is unsigned and may trigger Microsoft SmartScreen. The Mac build is ad hoc signed and has not been notarized by Apple. The GNOME Wayland extension is experimental. Release notes and SHA-256 checksums are available for [Windows 1.4.4](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.4) and [macOS and Linux 1.4.2](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.2).
+The Windows executable is unsigned and may trigger Microsoft SmartScreen. The Mac build is ad hoc signed and has not been notarized by Apple. The GNOME Wayland extension is experimental. Release notes and SHA-256 checksums are available for [Windows 1.4.5](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.5) and [macOS and Linux 1.4.2](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.2).
 
 <div dir="rtl">
 
@@ -34,6 +36,7 @@ The Windows executable is unsigned and may trigger Microsoft SmartScreen. The Ma
 ### میان‌برها
 
 - **F10** متن انتخاب‌شده یا خط جاری را تبدیل می‌کند و زبان کیبورد را با نتیجه هماهنگ می‌کند.
+- در ویندوز، اگر با Caps Lock روشن تایپ کردی یا نسخهٔ قبلی به‌جای حروف، اعراب و علامت ساخته، همان قسمت را انتخاب کن و F10 بزن. تشخیص خودکار ممکن است در متن‌های کوتاه خطا کند.
 - در ویندوز می‌توانی همین کار را با **Ctrl+Alt+K** انجام بدهی. برای فعال و غیرفعال کردن هر میان‌بر، روی آیکون KeyFlip کنار ساعت راست‌کلیک کن.
 - **Ctrl+Alt+J** در ویندوز فقط قسمت انتخاب‌شده را تبدیل می‌کند و سراغ کل خط نمی‌رود. اگر کلیپ‌بورد در دسترس باشد، نتیجه جای محتوای قبلی آن را می‌گیرد. اگر چسباندن خودکار انجام نشد، انتخاب را بررسی کن و **Ctrl+V** بزن.
 - **Ctrl+F10** یا **Ctrl+Alt+Space** واژه‌های مشکوک را در بخش انتخاب‌شده یا کل کادر نوشتن نشان می‌دهد. پیشنهادها را مرور کن و «اعمال تغییرها» را بزن.

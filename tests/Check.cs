@@ -91,6 +91,20 @@ internal static class Check {
             Eq("سلام",m.Convert("sghl",m.FromPersian("sghl",true)),"auto English");Eq("sghl",m.Convert("سلام",m.FromPersian("سلام",false)),"auto Persian");
             Eq("hello sghl",m.Convert("hello سلام",true),"existing Latin letters preserved");
             Eq("آژ؟",m.Convert("HC?",false),"Shift");
+            bool reverse;
+            Eq("آژ؟",m.ConvertTyped("HC?",false,false,out reverse),"intentional Shift without Caps Lock");
+            Eq("که",m.ConvertTyped(";I",false,true,out reverse),"Caps Lock on a short selection");
+            Eq("سلام آب",m.ConvertTyped("SGHL hF",false,true,out reverse),"Shift pressed while Caps Lock is on");
+            Eq("سلام",m.ConvertTyped("SGHL",false,false,out reverse),"Caps Lock released before conversion");
+            Eq("hello",m.ConvertTyped("اثممخ",false,true,out reverse),"Persian input unaffected by Caps Lock");
+            Eq("True",reverse.ToString(),"destination English");
+            const string paths="/opt/sample/report.html\r\nC:\\demo\\test.txt https://example.org/a";
+            Eq(paths+" سلام",m.ConvertTyped(paths+" SGHL",false,true,out reverse),"preserve locations");
+            Eq(paths+" hello",m.ConvertTyped(paths+" اثممخ",false,true,out reverse),"locations do not decide direction");
+            if(!std){
+                Eq("سلام خوب هستی",m.ConvertTyped("ُۀآ» [وّ ]ُـِ",false,false,out reverse),"repair prior shifted output");
+                Eq("False",reverse.ToString(),"repair leaves Persian typing active");
+            }
             Eq(std?"پ":"ئ",m.Convert("m",false),"variant");
             Eq(std?"۱۲۳":"123",m.Convert("123",false),"digits");
             Eq("",m.Convert("",true),"empty");
@@ -165,6 +179,18 @@ internal static class Check {
             Eq("",box.Run(edit.SelectedText)??"","selected status");
             Eq("abc hello xyz",edit.Text,"preserve neighbours");
             Eq("0",box.Keys.ToString(),"no navigation for selection");
+            foreach(bool standard in new[]{false,true}){
+                var keyboard=new Layout(standard);
+                string path="/opt/demo/releases/sample.html";
+                string[] inputs={"SGHL O,F ISJD","LDO,HL ;I ISJD",path+" SGHL","SGHL",path};
+                string[] results={"سلام خوب هستی","میخوام که هستی",path+" سلام","سلام",path};
+                for(int n=0;n<inputs.Length;n++){
+                    edit.Text="keep "+inputs[n]+" end";edit.Select(5,inputs[n].Length);
+                    ChatLine.ConvertSelection(box,inputs[n],keyboard,false).GetAwaiter().GetResult();
+                    Eq("keep "+results[n]+" end",edit.Text,"Caps Lock and protected path "+n);
+                }
+            }
+            edit.Text="abc اثممخ xyz";edit.Select(4,5);
             edit.Text=before;edit.Select(8,0);box.Reject=true;
             Eq(ChatLine.Changed,box.Run(""),"changed selection");
             Eq(before,edit.Text,"failed verification does not write");
@@ -302,7 +328,7 @@ internal static class Check {
         await ActionEngine.Shortcut(h.Handle,target,5,save);
         Eq("keep sghl unchanged",field.Text,"backup must never fall back to a line");
         Eq("previous",saved,"no result without selection");
-        string[] from={"اثممخ","sghl o,f isjd","sghl\r\nnkdh"},to={"hello","سلام خوب هستی","سلام\r\nدنیا"};
+        string[] from={"اثممخ","sghl o,f isjd","sghl\r\nnkdh","SGHL O,F ISJD"},to={"hello","سلام خوب هستی","سلام\r\nدنیا","سلام خوب هستی"};
         for(int i=0;i<from.Length;i++){
             field.Text=before+from[i]+after;field.Select(before.Length,from[i].Length);
             Eq("",await ActionEngine.Shortcut(h.Handle,target,5,save)??"","backup status");

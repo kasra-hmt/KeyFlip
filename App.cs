@@ -7,7 +7,7 @@ using System.Windows.Forms;
 [assembly:AssemblyTitle("KeyFlip")]
 [assembly:AssemblyProduct("KeyFlip")]
 [assembly:AssemblyDescription("Persian and US English keyboard layout converter for a selection or current line")]
-[assembly:AssemblyVersion("1.4.4.0")]
+[assembly:AssemblyVersion("1.4.5.0")]
 
 namespace KeyFlip {
 internal static class Program {
@@ -74,7 +74,7 @@ internal sealed class Tray:ApplicationContext {
         SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
         win=new HotWindow();win.Pressed+=OnHotkey;win.SmartPressed+=OnSmart;
         menu=new ContextMenuStrip{RightToLeft=RightToLeft.Yes,ShowImageMargin=false,ShowCheckMargin=true};
-        var title=new ToolStripMenuItem("KeyFlip 1.4.4"){Enabled=false};
+        var title=new ToolStripMenuItem("KeyFlip 1.4.5"){Enabled=false};
         menu.Items.Add(title);menu.Items.Add(new ToolStripSeparator());
         foreach(int i in new[]{0,3,4,1,2}){
             int bit=1<<i;
@@ -118,7 +118,7 @@ internal sealed class Tray:ApplicationContext {
                 (ok?"":(win.Disabled&(1<<i))!=0?"    (خاموش)":"    (در دسترس نیست)");
             if(ok&&line)direct+=(direct.Length==0?"":" / ")+HotWindow.Names[i];
         }
-        icon.Text="KeyFlip 1.4.4 | "+(direct==""?"میان‌بر تبدیل غیرفعال است":direct)+((win.Active&16)!=0?" | Ctrl+Alt+J":"");
+        icon.Text="KeyFlip 1.4.5 | "+(direct==""?"میان‌بر تبدیل غیرفعال است":direct)+((win.Active&16)!=0?" | Ctrl+Alt+J":"");
     }
     void Received(){
         last.Text="آخرین میان‌بر دریافتی    ‎"+HotWindow.Names[win.LastId-1]+"    "+DateTime.Now.ToString("HH:mm:ss");
@@ -196,7 +196,9 @@ internal sealed class Manual:Form {
                 var r=SmartWords.Scan(input.Text,m);if(r.Changes.Count==0){output.Text=input.Text;status.Text="پیشنهاد قابل اتکایی پیدا نشد.";return;}
                 using(var f=new SmartReview(r,"بررسی متن واردشده در کادر آزمایش",false)){var result=f.ShowDialog(this);if(result==DialogResult.OK||f.Copied){output.Text=r.Apply();status.Text=f.Copied?"نتیجه کپی شد.":"نتیجه آماده است.";}}
             }catch(Exception){status.Text="بررسی انجام نشد. متن را در چند بخش امتحان کن.";}return;}
-            bool rev=dir.SelectedIndex==2||dir.SelectedIndex==0&&m.FromPersian(input.Text,(h.ToInt64()&65535)==0x429);output.RightToLeft=rev?RightToLeft.No:RightToLeft.Yes;output.Text=m.Convert(input.Text,rev);status.Text="";};
+            bool rev=dir.SelectedIndex==2;
+            output.Text=dir.SelectedIndex==0?m.ConvertTyped(input.Text,(h.ToInt64()&65535)==0x429,Win.CapsLock,out rev):m.Convert(input.Text,rev);
+            output.RightToLeft=rev?RightToLeft.No:RightToLeft.Yes;status.Text="";};
         var example=new Button{Text="نمونه",AutoSize=true};example.Click+=(s,e)=>{
             if(input.TextLength!=0){status.Text="برای دیدن نمونه، ابتدا کادر ورودی را خالی کن.";return;}
             SmartMode();input.Text="این خط کاملاً درست است.\r\nلطفاً اثممخ را بنویس.\r\nPlease type sghl here.\r\nمن از Python استفاده می‌کنم.";};
