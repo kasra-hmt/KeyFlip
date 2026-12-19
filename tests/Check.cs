@@ -98,6 +98,32 @@ internal static class Check {
             Eq("سلام",m.ConvertTyped("SGHL",false,false,out reverse),"Caps Lock released before conversion");
             Eq("hello",m.ConvertTyped("اثممخ",false,true,out reverse),"Persian input unaffected by Caps Lock");
             Eq("True",reverse.ToString(),"destination English");
+            Eq("سلام systemctl status خوب هستی",m.ConvertTyped("sghl systemctl status o,f isjd",false,false,out reverse),"command embedded in Persian");
+            Eq("False",reverse.ToString(),"mixed command leaves Persian active");
+            Eq("سلام systemctl status",m.ConvertTyped("SGHL systemctl status",false,false,out reverse),"command excluded from Caps Lock detection");
+            Eq("سلام Please check the server دنیا",m.ConvertTyped("sghl Please check the server nkdh",false,false,out reverse),"ordinary English phrase");
+            Eq("سلام I need a new backup دنیا",m.ConvertTyped("sghl I need a new backup nkdh",false,false,out reverse),"one-letter English words");
+            Eq("سلام `customtool --foo` دنیا",m.ConvertTyped("sghl `customtool --foo` nkdh",false,false,out reverse),"inline code");
+            Eq("سلام من systemctl status خوب",m.ConvertTyped("سلام من systemctl status o,f",false,false,out reverse),"preserve correctly typed Persian");
+            Eq("سلام خوب هستی",m.ConvertTyped("sghl o,f isjd",true,false,out reverse),"English source with Persian layout active");
+            Eq("من چرا چک کنم",m.ConvertTyped("lk ]vh ]; ;kl",false,false,out reverse),"short words and punctuation keys");
+            Eq("سلام git status\tDocker API\r\nدنیا",m.ConvertTyped("sghl git status\tDocker API\r\nnkdh",false,false,out reverse),"preserve case and spacing");
+            Eq("سلام sudo journalctl -u nginx.service --no-pager خوب",m.ConvertTyped("sghl sudo journalctl -u nginx.service --no-pager o,f",false,false,out reverse),"options and unit names");
+            Eq("سلام mytoolctl status خوب",m.ConvertTyped("sghl mytoolctl status o,f",false,false,out reverse),"unlisted control command");
+            Eq("سلام (systemctl status), دنیا",m.ConvertTyped("sghl (systemctl status), nkdh",false,false,out reverse),"command punctuation");
+            Eq("systemctl status",m.ConvertTyped("systemctl status",false,false,out reverse),"English command alone");
+            Eq("systemctl",m.ConvertTyped("systemctl",false,false,out reverse),"single command");
+            Eq("systemctl status hello",m.ConvertTyped("systemctl status اثممخ",false,false,out reverse),"command does not bias direction");
+            Eq("True",reverse.ToString(),"mixed command leaves English active");
+            Eq("سلام خوب هستی",m.ConvertTyped("sghl o,f isjd",false,false,out reverse),"Persian punctuation keys");
+            Eq("سخمخ",m.ConvertTyped("solo",false,false,out reverse),"direct single-word conversion");
+            string question=(std?"ms":@"\s")+" ]vh lk systemctl status ldckl kldhvi ][,vd ]; ;kl";
+            const string answer="پس چرا من systemctl status میزنم نمیاره چجوری چک کنم";
+            Eq(answer,m.ConvertTyped(question,false,false,out reverse),"technical question");
+            Eq(answer,m.ConvertTyped(question.ToUpperInvariant().Replace("SYSTEMCTL STATUS","systemctl status"),false,true,out reverse),"mixed Caps Lock question");
+            var multi=new StringBuilder();var expected=new StringBuilder();
+            for(int i=0;i<50;i++){multi.AppendLine(question);expected.AppendLine(answer);}
+            Eq(expected.ToString(),m.ConvertTyped(multi.ToString(),false,false,out reverse),"50 technical lines");
             const string paths="/opt/sample/report.html\r\nC:\\demo\\test.txt https://example.org/a";
             Eq(paths+" سلام",m.ConvertTyped(paths+" SGHL",false,true,out reverse),"preserve locations");
             Eq(paths+" hello",m.ConvertTyped(paths+" اثممخ",false,true,out reverse),"locations do not decide direction");
@@ -112,7 +138,7 @@ internal static class Check {
             Eq("?",m.Convert("؟",m.FromPersian("؟",false)),"punctuation-only Persian");
         }
     }
-    static int Isolate(bool richOnly=false,bool restart=false) {
+    static int Isolate(string child="--child") {
         IntPtr s=CreateWindowStation(null,0,0x12f,IntPtr.Zero);
         if(s==IntPtr.Zero){Console.WriteLine("CreateWindowStation "+Marshal.GetLastWin32Error());return 2;}
         var flags=new int[3];uint needed;
@@ -124,7 +150,7 @@ internal static class Check {
         var station=new StringBuilder(256);if(!ObjectName(s,2,station,512,out needed))return 2;
         var si=new Startup();si.cb=Marshal.SizeOf(si);si.desktop=station+"\\"+desk;
         string app=Process.GetCurrentProcess().MainModule.FileName;Proc pi;
-        if(!CreateProcess(app,new StringBuilder("\""+app+"\" "+(restart?"--restart-child":richOnly?"--rich-child":"--child")),IntPtr.Zero,IntPtr.Zero,true,0,IntPtr.Zero,null,ref si,out pi)){Console.WriteLine("CreateProcess "+Marshal.GetLastWin32Error());return 2;}
+        if(!CreateProcess(app,new StringBuilder("\""+app+"\" "+child),IntPtr.Zero,IntPtr.Zero,true,0,IntPtr.Zero,null,ref si,out pi)){Console.WriteLine("CreateProcess "+Marshal.GetLastWin32Error());return 2;}
         if(WaitForSingleObject(pi.handle,35000)!=0)return 3;uint code;GetExitCodeProcess(pi.handle,out code);return (int)code;
     }
     // Exercise editor navigation against local WinForms controls without
@@ -182,8 +208,8 @@ internal static class Check {
             foreach(bool standard in new[]{false,true}){
                 var keyboard=new Layout(standard);
                 string path="/opt/demo/releases/sample.html";
-                string[] inputs={"SGHL O,F ISJD","LDO,HL ;I ISJD",path+" SGHL","SGHL",path};
-                string[] results={"سلام خوب هستی","میخوام که هستی",path+" سلام","سلام",path};
+                string[] inputs={"SGHL O,F ISJD","LDO,HL ;I ISJD",path+" SGHL","SGHL",path,"sghl systemctl status o,f"};
+                string[] results={"سلام خوب هستی","میخوام که هستی",path+" سلام","سلام",path,"سلام systemctl status خوب"};
                 for(int n=0;n<inputs.Length;n++){
                     edit.Text="keep "+inputs[n]+" end";edit.Select(5,inputs[n].Length);
                     ChatLine.ConvertSelection(box,inputs[n],keyboard,false).GetAwaiter().GetResult();
@@ -328,7 +354,8 @@ internal static class Check {
         await ActionEngine.Shortcut(h.Handle,target,5,save);
         Eq("keep sghl unchanged",field.Text,"backup must never fall back to a line");
         Eq("previous",saved,"no result without selection");
-        string[] from={"اثممخ","sghl o,f isjd","sghl\r\nnkdh","SGHL O,F ISJD"},to={"hello","سلام خوب هستی","سلام\r\nدنیا","سلام خوب هستی"};
+        string[] from={"اثممخ","sghl o,f isjd","sghl\r\nnkdh","SGHL O,F ISJD","sghl systemctl status o,f"},
+                 to={"hello","سلام خوب هستی","سلام\r\nدنیا","سلام خوب هستی","سلام systemctl status خوب"};
         for(int i=0;i<from.Length;i++){
             field.Text=before+from[i]+after;field.Select(before.Length,from[i].Length);
             Eq("",await ActionEngine.Shortcut(h.Handle,target,5,save)??"","backup status");
@@ -353,7 +380,10 @@ internal static class Check {
         Console.OutputEncoding=Encoding.UTF8;
         if(args.Length==1&&args[0]=="--updates")return UpdateChecks.Run();
         if(args.Length==1&&args[0]=="--update-live")return UpdateChecks.Live();
-        if(args.Length==1&&args[0]=="--update-restart")return Isolate(false,true);
+        if(args.Length==1&&args[0]=="--update-restart")return Isolate("--restart-child");
+        // A held mouse button on the interactive desktop must not interrupt these fixtures.
+        if(args.Length==1&&(args[0]=="--fixture"||args[0]=="--smart-native"))
+            return Isolate(args[0]+" --isolated");
         if(args.Length==1&&args[0]=="--restart-child"){
             var flags=new int[3];uint needed;
             if(!ObjectFlags(GetProcessWindowStation(),1,flags,12,out needed)||(flags[2]&1)!=0)return 2;
@@ -371,7 +401,7 @@ internal static class Check {
         if(args.Length==3&&(args[0]=="--chat-win"||args[0]=="--chat-uia"))return LiveComposer.Test(uint.Parse(args[1]),args[2],args[0]=="--chat-uia");
         if(args.Length>0&&args[0]=="--line-controls"){LineControls();Console.WriteLine(count+" native line checks; "+fail+" failures.");return fail==0?0:1;}
         if(args.Length>0&&args[0]=="--accessibility-lines"){AccessibilityLines();Console.WriteLine(count+" accessibility checks; "+fail+" failures.");return fail==0?0:1;}
-        if(args.Length>0&&args[0]=="--rich-test")return Isolate(true);
+        if(args.Length>0&&args[0]=="--rich-test")return Isolate("--rich-child");
         if(args.Length>0&&(args[0]=="--rich-child"||args[0]=="--rich-local")){
             var flags=new int[3];uint needed;
             if(args[0]=="--rich-child"&&(!ObjectFlags(GetProcessWindowStation(),1,flags,12,out needed)||(flags[2]&1)!=0))return 2;
@@ -416,6 +446,18 @@ internal static class Check {
                         if(fixture){
                             try{await BackupChecks(h,edit);}
                             catch(Exception error){Console.WriteLine("Backup checks failed "+error.Message);fail++;}
+                            string question=(Options.Standard(new Target(edit).HKL)?"ms":@"\s")+" ]vh lk systemctl status ldckl kldhvi ][,vd ]; ;kl";
+                            foreach(bool select in new[]{true,false}){
+                                edit.Text="before\r\n"+question+"\r\nafter";
+                                edit.Select(8,select?question.Length:0);
+                                done=new TaskCompletionSource<string>();
+                                PostMessage(h.Handle,0x312,(IntPtr)1,IntPtr.Zero);
+                                if(await Task.WhenAny(done.Task,Task.Delay(4000))!=done.Task){fail++;return;}
+                                Eq("",await done.Task??"","technical F10 response");
+                                Eq("before\r\nپس چرا من systemctl status میزنم نمیاره چجوری چک کنم\r\nafter",edit.Text,"technical F10 selection="+select);
+                                edit.Undo();
+                                Eq("before\r\n"+question+"\r\nafter",edit.Text,"technical undo");
+                            }
                         }
                         string wrapped=string.Join(" ",new string[]{"sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl"});
                         string[] inputs={"first sghl last","first سلام last","one\r\nsghl\r\nthree","one\r\nاثممخ\r\nthree","sghl\r\nnext","prev\r\nsghl","prev\r\n\r\nnext","prev\r\n","", "pre\r\n"+wrapped+"\r\npost","AA sghl\r\nnkdh BB","solo"};

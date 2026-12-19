@@ -45,6 +45,10 @@ internal static class SmartChecks {
             fix("این جمله درست است. Python و Windows هم درست هستند.","این جمله درست است. Python و Windows هم درست هستند.","correct mixed text");
             fix("این hello و test و API درست است.","این hello و test و API درست است.","correct English embedded in Persian");
             fix("sghl nkdh!","سلام دنیا!","wrong block");
+            fix((std?"ms":@"\s")+" ]vh lk systemctl status ldckl kldhvi ][,vd ]; ;kl",
+                         "پس چرا من systemctl status میزنم نمیاره چجوری چک کنم","mixed technical question");
+            fix("sudo systemctl status nginx.service --no-pager","sudo systemctl status nginx.service --no-pager","command unchanged");
+            fix("lk ];","lk ];","ambiguous keys need context");
             fix("اثممخ صخقمی","hello world","other direction");
             fix("باید "+m.Convert("keyboard",false)+" را بزنم.","باید keyboard را بزنم.","tech word");
             foreach(var name in new[]{"Python","ChatGPT","JavaScript","PowerPoint","Windows","GitHub"})

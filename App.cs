@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 [assembly:AssemblyTitle("KeyFlip")]
 [assembly:AssemblyProduct("KeyFlip")]
 [assembly:AssemblyDescription("Persian and US English keyboard layout converter for a selection or current line")]
-[assembly:AssemblyVersion("1.4.6.0")]
+[assembly:AssemblyVersion("1.4.8.0")]
 
 namespace KeyFlip {
 internal static class Program {

@@ -31,6 +31,25 @@ internal sealed class WordReport {
     }
 }
 internal sealed class WordBook {
+    // Supplement the general word lists with commands and package names.
+    static readonly HashSet<string> Tools=new HashSet<string>(
+        ("sudo systemctl journalctl systemd service restart reload enable disable status "+
+         "apt apt-get dpkg dnf yum pacman snap rpm bash zsh ssh sshd scp sftp curl wget "+
+         "git nginx apache2 httpd ufw iptables nft netstat ip ping dig nslookup traceroute "+
+         "ls cd pwd chmod chown grep awk sed cat tail head mkdir touch find ps top htop "+
+         "docker podman compose kubectl helm ansible terraform npm pip python3 node "+
+         "mysql mariadb postgres postgresql redis openssl powershell winget cmd").Split(' '),
+        StringComparer.OrdinalIgnoreCase);
+    internal static bool Command(string s){
+        return Tools.Contains(s)||s.Length>3&&s.EndsWith("ctl",StringComparison.OrdinalIgnoreCase)&&Word(s,false);
+    }
+    internal bool LikelyEnglish(string s){
+        if(Command(s))return true;
+        if(s.Length<2)return false;
+        // The frequency list also includes rare two-letter abbreviations, e.g. lk (من).
+        if(s.Length==2){int rank=Rank(s,false);return rank>0&&rank<=3000;}
+        return PlausibleSource(s,false);
+    }
     internal static readonly Lazy<WordBook> Instance=new Lazy<WordBook>(()=>new WordBook());
     readonly Dictionary<string,int> en=new Dictionary<string,int>(StringComparer.Ordinal),fa=new Dictionary<string,int>(StringComparer.Ordinal);
     internal static bool Latin(char c){return c>='a'&&c<='z'||c>='A'&&c<='Z';}
@@ -67,6 +86,7 @@ internal sealed class WordBook {
     void Add(bool persian,string words){var d=persian?fa:en;foreach(string w in words.Split(' '))d[Normal(w,persian)]=1;}
     WordBook(){
         Read("KeyFlip.en",false);Read("KeyFlip.fa",true);
+        foreach(string tool in Tools)en[tool]=1;
         Add(false,"hello world browser internet email website download upload file folder password keyboard language layout windows office word excel powerpoint outlook chrome firefox edge notepad click copy paste undo select text message chat code coding coder desktop laptop software hardware network database server client login logout username github gitlab python javascript typescript java kotlin dotnet linux android ios iphone ipad macos ubuntu vscode docker kubernetes react nodejs sql api http https html css json xml yaml csv pdf zip utf unicode url usb vpn wifi bluetooth ram cpu gpu ssd npm pip openai chatgpt codex keyflip langover telegram whatsapp instagram youtube google microsoft photoshop figma spotify slack discord backend frontend debug debugger variable function script scripts plugin plugins screenshot screenshots install update backup settings profile app account link token prompt model");
         Add(true,"سلام دنیا خوبی چطوری کیبورد صفحه‌کلید ویندوز کامپیوتر رایانه برنامه نرم‌افزار سخت‌افزار تایپ فارسی انگلیسی چیدمان پیش‌نویس نیم‌فاصله راست‌چین چپ‌چین برنامه‌نویسی مرورگر پیامک پیام‌رسان نوت‌پد تلگرام واتساپ اینستاگرام اکسل ورد پاورپوینت فتوشاپ پایتون جاوا اسکریپت چت‌جی‌پی‌تی کدکس پوشه فایل اینترنت دانلود آپلود کپی پیست لینک رمز عبور کلیک دکمه ذخیره ویرایش ایمیل دیتابیس الگوریتم اپلیکیشن اسکرین‌شات آنلاین آفلاین مرسی ممنونم میخوام می‌خوام میخواستم نمیخوام میشه نمیشه اینجا اونجا می‌نویسم مینویسم نوشتم می‌تونی میتونی درسته باشه اوکی خب");
     }
@@ -110,7 +130,8 @@ internal static class SmartWords {
         return cap&&!small;
     }
     static Finding Candidate(string raw,int start,int line,bool fa,Layout layout,WordBook book){
-        if(raw.Length<2||raw.Length>64||(!fa&&Identifier(raw))||book.PlausibleSource(raw,fa))return null;
+        if(raw.Length<2||raw.Length>64||(!fa&&Identifier(raw))||
+           (fa?book.PlausibleSource(raw,true):book.LikelyEnglish(raw)))return null;
         string alt=layout.Convert(raw,fa);
         if(alt==raw)return null;int rank=book.Rank(alt,!fa);
         if(rank==0 || WordBook.Normal(alt,!fa).Length<2)return null;
@@ -122,9 +143,14 @@ internal static class SmartWords {
         if(end<=a)return;string raw=report.Source.Substring(a,end-a);
         if(fa){var f=Candidate(raw,a,line,true,m,b);if(f!=null)report.Changes.Add(f);return;}
         int l=a,r=end;while(l<r&&Key(report.Source[l]))l++;while(r>l&&Key(report.Source[r-1]))r--;
-        if(r<=l)return;
+        if(r<=l){
+            // Some Persian words consist entirely of punctuation keys, e.g. ]; (چک).
+            var punctuation=Candidate(raw,a,line,false,m,b);
+            if(punctuation!=null)report.Changes.Add(punctuation);
+            return;
+        }
         string core=report.Source.Substring(l,r-l);
-        if(b.PlausibleSource(core,false)||Identifier(core))return;
+        if(b.LikelyEnglish(core)||Identifier(core))return;
         Finding best=null;
         // A key such as ';' may be Persian kaf or real punctuation. Compare edge interpretations.
         int[] starts={a,l};int[] ends={end,r};

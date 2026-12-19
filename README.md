@@ -8,12 +8,14 @@ Windows 1.4.5 accounts for Caps Lock in direct conversion. For example, `SGHL O,
 
 | Platform | Download | Setup |
 |---|---|---|
-| Windows 10 and 11 | [KeyFlip.exe](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.6/KeyFlip.exe) | [Windows](Readme-fa.txt) |
+| Windows 10 and 11 | [KeyFlip.exe](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.8/KeyFlip.exe) | [Windows](Readme-fa.txt) |
 | macOS 13+ · Apple silicon and Intel | [KeyFlip.app in ZIP](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.7/KeyFlip-macOS-1.4.7.zip) | [macOS](macos/README.md) |
 | Ubuntu and Debian | [Debian package](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.7/keyflip_1.4.7-1_all.deb) | [X11 and Wayland](linux/README.md) |
 | Other Linux distributions | [Portable archive](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.7/KeyFlip-Linux-1.4.7.tar.gz) | [Dependencies](linux/README.md#portable-build) |
 
-The Windows executable is unsigned and may trigger Microsoft SmartScreen. The Mac build is ad hoc signed and has not been notarized by Apple. The GNOME Wayland extension is experimental. Release notes and SHA-256 checksums are available for [Windows 1.4.6](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.6) and [macOS and Linux 1.4.7](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.7).
+The Windows executable is unsigned and may trigger Microsoft SmartScreen. The Mac build is ad hoc signed and has not been notarized by Apple. The GNOME Wayland extension is experimental. Release notes and SHA-256 checksums are available for [Windows 1.4.8](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.8) and [macOS and Linux 1.4.7](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.7).
+
+On Windows 1.4.8, **F10**, **Ctrl+Alt+K** and **Ctrl+Alt+J** preserve recognized English words inside a phrase, common commands, flags and inline code. For example, `sghl systemctl status o,f` becomes «سلام systemctl status خوب». Recognition is offline and can miss unfamiliar names or ambiguous abbreviations. Use **Ctrl+F10** to review individual changes or choose an explicit direction in the manual window to convert every key.
 
 ## Updating on macOS and Linux
 
@@ -46,6 +48,8 @@ The check contacts GitHub only on request. It sends no draft or clipboard text. 
 در بخش <bdi>Releases</bdi> فایل <bdi>KeyFlip.exe</bdi> را بگیر و اجرا کن. آیکن برنامه کنار ساعت ویندوز ظاهر می‌شود. از منوی راست‌کلیک می‌توانی اجرای خودکار با ورود به ویندوز و نوع چیدمان فارسی را تنظیم کنی.
 
 ### میان‌برها
+
+در ویندوز از نسخهٔ ۱٫۴٫۸، تبدیل مستقیم واژه‌های انگلیسی شناخته‌شده در جمله و دستورهای رایج را حفظ می‌کند. مثلاً <bdi>sghl systemctl status o,f</bdi> به «سلام systemctl status خوب» تبدیل می‌شود. تشخیص محلی است و ممکن است در نام‌های خاص و مخفف‌ها اشتباه کند. برای مرور تغییرها پیش از اعمال، <bdi>Ctrl+F10</bdi> را بزن.
 
 - **F10** متن انتخاب‌شده یا خط جاری را تبدیل می‌کند و زبان کیبورد را با نتیجه هماهنگ می‌کند.
 - در ویندوز، اگر با Caps Lock روشن تایپ کردی یا نسخهٔ قبلی به‌جای حروف، اعراب و علامت ساخته، همان قسمت را انتخاب کن و F10 بزن. تشخیص خودکار ممکن است در متن‌های کوتاه خطا کند.
@@ -85,6 +89,7 @@ Run these commands from the repository root in Windows PowerShell with .NET Fram
 .\tests\BuildTests.cmd
 .\tests\Check.exe
 .\tests\Check.exe --line-controls
+.\tests\Check.exe --fixture
 .\tests\Check.exe --compat
 .\tests\Check.exe --rich-test
 .\tests\Check.exe --keyboard
