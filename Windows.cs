@@ -34,7 +34,20 @@ internal static class Win {
         var i=new GuiInfo();i.size=Marshal.SizeOf(i);
         return thread!=0&&GetGUIThreadInfo(thread,ref i)&&i.focus==field&&i.caret==field;
     }
+    #if KEYFLIP_TESTS
+    internal static bool FixtureF10;
+    #endif
+    internal static bool F10Down {
+        get {
+            #if KEYFLIP_TESTS
+            if(FixtureF10)return true;
+            #endif
+            return GetAsyncKeyState(0x79)<0;
+        }
+    }
     internal static bool Modifiers() {
+        // Avoid overlapping injected Shift navigation with a held or repeated F10.
+        if(F10Down)return true;
         foreach(int k in new int[]{16,17,18,91,92,1,2}) if(GetAsyncKeyState(k)<0) return true;
         return false;
     }

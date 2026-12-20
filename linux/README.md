@@ -1,12 +1,12 @@
 # KeyFlip for Linux
 
-[Ubuntu / Debian](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.7/keyflip_1.4.7-1_all.deb) · [Portable archive](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.7/KeyFlip-Linux-1.4.7.tar.gz) · [Checksums](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.7/SHA256SUMS)
+[Ubuntu / Debian](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.9/keyflip_1.4.9-1_all.deb) · [Portable archive](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.9/KeyFlip-Linux-1.4.9.tar.gz) · [Checksums](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.9/SHA256SUMS)
 
 <div dir="rtl">
 
 ## به‌روزرسانی از داخل برنامه
 
-اگر نسخهٔ قدیمی داری، یک بار ۱٫۴٫۷ را از لینک بالا نصب کن. برای دریافت نسخه‌های بعدی، KeyFlip را باز کن. نوشتهٔ داخل کادر را جایی ذخیره و کادر را خالی کن. بالای پنجره **بررسی به‌روزرسانی** را بزن. اگر نسخهٔ پایدار جدیدی برای نوع نصب تو منتشر شده باشد، همان دکمه آن را دریافت و نصب می‌کند و برنامه دوباره باز می‌شود.
+اگر نسخهٔ قدیمی‌تر از ۱٫۴٫۷ داری، یک بار ۱٫۴٫۹ را از لینک بالا نصب کن. برای دریافت نسخه‌های تازه، KeyFlip را باز کن. نوشتهٔ داخل کادر را جایی ذخیره و کادر را خالی کن. بالای پنجره **بررسی به‌روزرسانی** را بزن. اگر نسخهٔ پایدار جدیدی برای نوع نصب تو منتشر شده باشد، همان دکمه آن را دریافت و نصب می‌کند و برنامه دوباره باز می‌شود.
 
 در دبیان و اوبونتو ممکن است سیستم برای نصب بسته از تو اجازهٔ مدیر بخواهد. در نسخهٔ قابل‌حمل باید اجازهٔ نوشتن در پوشهٔ برنامه را داشته باشی. برای نصب نسخهٔ تازهٔ افزونهٔ گنوم در حالت قابل‌حمل، فایل <bdi>KeyFlip-GNOME.zip</bdi> را جداگانه نصب کن. بررسی نسخه فقط با زدن دکمه انجام می‌شود و متن کادر و کلیپ‌بورد به گیت‌هاب فرستاده نمی‌شوند.
 
@@ -17,7 +17,7 @@
 </div>
 
 ```sh
-sudo apt install ./keyflip_1.4.7-1_all.deb
+sudo apt install ./keyflip_1.4.9-1_all.deb
 ```
 
 <div dir="rtl">
@@ -46,7 +46,9 @@ gnome-extensions enable keyflip@kasra-hmt.github.io
 
 ۱. در ویرایشگر متن ساده، با کیبورد انگلیسی <code dir="ltr">sghl o,f isjd</code> بنویس. بدون انتخاب متن <bdi>F10</bdi> بزن. همان خط باید به «سلام خوب هستی» تبدیل شود. در X11 و با افزونهٔ GNOME، اگر هر دو زبان موجود باشند، می‌توانی بعدش فارسی تایپ کنی.
 
-۲. فقط «اثممخ» را در بخشی از یک جمله انتخاب کن. <bdi>F10</bdi> آن را به <bdi>hello</bdi> تبدیل می‌کند. در تبدیل مستقیم، زبان از روی متن تشخیص داده می‌شود. در متن ترکیبی، کلمهٔ اشتباه را انتخاب کن یا از بررسی هوشمند کمک بگیر.
+۲. در جملهٔ «فایل دخفثس رو پیدا کن» کلید <bdi>F10</bdi> را بزن. نتیجه «فایل <bdi>notes</bdi> رو پیدا کن» می‌شود. یک بار دیگر کلید را بزن تا مطمئن شوی متن درست باقی می‌ماند. اگر فقط «اثممخ» را انتخاب کنی، همان بخش به <bdi>hello</bdi> تبدیل می‌شود. در متن چندخطی، هر خط جداگانه بررسی می‌شود.
+
+در نسخهٔ ۱٫۴٫۹، دستورهایی مانند <bdi>systemctl status</bdi> و مسیر فایل‌ها در متن ترکیبی حفظ می‌شوند. اگر <bdi>Caps Lock</bdi> روشن است، <bdi>SGHL O,F ISJD</bdi> هم به «سلام خوب هستی» تبدیل می‌شود. پیش از زدن <bdi>F10</bdi> کلید <bdi>Shift</bdi> را رها کن. میان‌بر <bdi>Shift+F10</bdi> به برنامهٔ مقصد تعلق دارد.
 
 ۳. برای نوشتهٔ چندخطی، <bdi>Ctrl+F10</bdi> یا <bdi>Ctrl+Alt+Space</bdi> بزن. اگر بخشی را انتخاب کرده باشی فقط همان بخش بررسی می‌شود. در غیر این صورت تمام کادر بررسی می‌شود. تیک هر پیشنهاد را جداگانه عوض کن و نتیجه را در پیش‌نمایش ببین. «انصراف» متن را دست‌نخورده نگه می‌دارد. «اعمال تغییرها» فقط پیشنهادهای انتخاب‌شده را جایگزین می‌کند و زبان کیبورد را تغییر نمی‌دهد.
 
@@ -59,6 +61,12 @@ gnome-extensions enable keyflip@kasra-hmt.github.io
 بعضی مرورگرها، برنامه‌های چت و ویرایشگرهای قالب‌دار اجازهٔ تغییر متن از این راه را نمی‌دهند. در این موارد از پنجرهٔ تبدیل دستی استفاده کن. تغییر متن قالب‌دار می‌تواند قالب آن را عوض کند. بررسی هوشمند بر اساس واژه‌نامه است و ممکن است اسم‌ها یا کلمه‌های دوپهلو را اشتباه تشخیص دهد. پیش‌نمایش را قبل از تأیید بخوان.
 
 </div>
+
+## Correcting mixed text
+
+Starting with 1.4.9, F10, the manual editor, the GNOME helper and `keyflip --stdin` check each selected line separately. In a Persian sentence, confident corrections preserve surrounding text, including unfamiliar spellings. For example, «فایل دخفثس» becomes «فایل notes». F10 also recognizes uppercase wrong-layout phrases, common shell commands, IP addresses, paths and fenced code. Use Ctrl+F10 for review when names or short words are ambiguous. A single selected word still uses direct key mapping unless protected.
+
+Shift+F10 remains available to the active application. The X11 paste fallback checks that F10 and modifiers have been released before sending selection keys.
 
 ## Desktop support
 
@@ -78,8 +86,8 @@ The archive includes the Python application, word lists and a GNOME extension zi
 
 ```sh
 sudo apt install python3 python3-gi gir1.2-gtk-3.0 gir1.2-atspi-2.0 at-spi2-core python3-xlib libx11-6 libxkbcommon0 xkb-data
-tar -xzf KeyFlip-Linux-1.4.7.tar.gz
-cd KeyFlip-Linux-1.4.7
+tar -xzf KeyFlip-Linux-1.4.9.tar.gz
+cd KeyFlip-Linux-1.4.9
 ./keyflip
 ```
 

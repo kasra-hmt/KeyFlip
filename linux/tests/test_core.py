@@ -24,10 +24,61 @@ class Core(unittest.TestCase):
         for winkeys in [False, True]:
             layout = Layout(winkeys)
             self.assertEqual(layout.flip("sghl o,f isjd"), ("سلام خوب هستی", "ir"))
-            self.assertEqual(layout.flip("سلام خوب هستی"), ("sghl o,f isjd", "us"))
+            self.assertEqual(layout.convert("سلام خوب هستی", True), "sghl o,f isjd")
             self.assertEqual(layout.flip("اثممخ"), ("hello", "us"))
             self.assertEqual(layout.flip("☀ sghl\nnkdh"), ("☀ سلام\nدنیا", "ir"))
             self.assertEqual(layout.flip("m")[0], "ئ" if winkeys else "پ")
+
+    def test_context(self):
+        source = "برو برام اطلاعتشو رو درار و دخفثس رو هم پیدا کن"
+        result = source.replace("دخفثس", "notes")
+        for keyboard in (Layout(), Layout(True)):
+            self.assertEqual(keyboard.flip(source, True), (result, "ir"))
+            self.assertEqual(keyboard.flip(result)[0], result)
+            self.assertEqual(keyboard.flip(keyboard.convert(source, True))[0], result)
+            self.assertEqual(keyboard.flip("دخفثس"), ("notes", "us"))
+            self.assertEqual(keyboard.flip("سلام دخفثس، خوبی؟")[0], "سلام notes، خوبی؟")
+            self.assertEqual(keyboard.flip("فایل اثممخ و دخفثس")[0], "فایل hello و notes")
+            self.assertEqual(keyboard.flip("این متن درست است")[0], "این متن درست است")
+            self.assertEqual(keyboard.flip("اثممخ صخقمی"), ("hello world", "us"))
+            for sentence in ("this is a test", "what is this"):
+                self.assertEqual(keyboard.flip(keyboard.convert(sentence, False)), (sentence, "us"))
+            for sentence in ("و دخفثس", "اطلاعتشو درار دخفثس", "سلام،دخفثس،خوبی؟", "فایل دخفثس‌ رو پیدا کن"):
+                self.assertEqual(keyboard.flip(sentence)[0], sentence.replace("دخفثس", "notes"))
+            code = chr(96)*3+"txt\nsghl دخفثس\n"+chr(96)*3+"\n"
+            self.assertEqual(keyboard.flip(code+source)[0], code+result)
+            headings = ("چک‌لیست 👨‍💻\nVMware vCenter Cluster\nhost\tip\tos\tnotes\n"
+                        "IPv4 / CIDR\n۱۹۲.۰.۲.۳۱\n192.0.2.1:8080\nآی‌پی‌ها\n")
+            self.assertEqual(keyboard.flip(headings+source)[0], headings+result)
+            self.assertEqual(keyboard.flip(headings+keyboard.convert(source, True))[0], headings+result)
+            lines = "این متن درست است\r\nاثممخ صخقمی\n"+source+"\u2028"
+            self.assertEqual(keyboard.flip(lines*50)[0], ("این متن درست است\r\nhello world\n"+result+"\u2028")*50)
+            self.assertEqual(keyboard.flip("سلام /tmp/دخفثس و "+chr(96)+"دخفثس"+chr(96)+" و دخفثس")[0],
+                             "سلام /tmp/دخفثس و "+chr(96)+"دخفثس"+chr(96)+" و notes")
+
+    def test_commands(self):
+        for windows in (False, True):
+            layout = Layout(windows)
+            question = ("\\s" if windows else "ms")+" ]vh lk systemctl status ldckl kldhvi ][,vd ]; ;kl"
+            answer = "پس چرا من systemctl status میزنم نمیاره چجوری چک کنم"
+            self.assertEqual(layout.flip(question), (answer, "ir"))
+            self.assertEqual(apply(question, scan(question, layout)), answer)
+            self.assertEqual(layout.flip("systemctl status اثممخ"), ("systemctl status hello", "us"))
+            for term in ("systemctl", "systemctl status", "sudo journalctl -u nginx.service --no-pager",
+                         "mytoolctl status", "(systemctl status),", "I need a backup", "git status\tDocker API",
+                         "ssh user@192.0.2.17 -p 2222", "198.51.100.123/24", '"C:\\Program Files\\Foo\\bar.exe"',
+                         "https://example.org/a /opt/example C:\\folder\\name", chr(96)+"customtool --foo"+chr(96)):
+                self.assertEqual(layout.flip("sghl "+term+" o,f")[0], "سلام "+term+" خوب")
+            self.assertEqual(layout.flip("systemctl status")[0], "systemctl status")
+
+    def test_caps_lock(self):
+        for layout in (Layout(), Layout(True)):
+            self.assertEqual(layout.flip("SGHL O,F ISJD")[0], "سلام خوب هستی")
+            self.assertEqual(layout.flip("SGHL systemctl status")[0], "سلام systemctl status")
+            self.assertEqual(layout.flip("سلام O,F ISJD و API")[0], "سلام خوب هستی و API")
+            self.assertEqual(layout.flip("SGHL hF", caps_lock=True)[0], "سلام آب")
+            self.assertEqual(layout.flip("HC?")[0], "آژ؟")
+            self.assertEqual(layout.flip(";I", caps_lock=True)[0], "که")
 
     def test_spans(self):
         text = "🙂\r\nsghl\r\nخوب"

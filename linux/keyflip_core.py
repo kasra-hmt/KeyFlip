@@ -77,6 +77,43 @@ def is_fa(c):
     return "\u0600" <= c <= "\u06ff" and ud.category(c)[0] in "LM"
 
 
+_TOOLS = frozenset((
+    "sudo systemctl journalctl systemd service restart reload enable disable status "
+    "apt apt-get dpkg dnf yum pacman snap rpm bash zsh ssh sshd scp sftp curl wget "
+    "git nginx apache2 httpd ufw iptables nft netstat ip ping dig nslookup traceroute "
+    "ls cd pwd chmod chown grep awk sed cat tail head mkdir touch find ps top htop "
+    "docker podman compose kubectl helm ansible terraform npm pip python3 node "
+    "mysql mariadb postgres postgresql redis openssl powershell winget cmd os cidr"
+).split())
+_PATH = r"(?:[a-z]:[\\/]|\\\\|(?:\.{1,2}|~)?/)"
+_LITERAL = re.compile(
+    rf"(?:https?://|ftp://|www\.|{_PATH}).+|--?[a-z][\w.-]*(?:=\S+)?"
+    r"|[a-z][a-z0-9]*[.@_/-][\w.@+/-]+|[\w.+-]+@[\w.-]+\.[a-z]{2,}|[a-z]+ctl", re.I | re.ASCII)
+_EDGES = ".,;:!?(){}[]<>\"'«»،؛؟"
+_CODE = chr(96)
+_TERMS = re.compile(rf"""{_CODE}[^{_CODE}]*{_CODE}|"{_PATH}[^"]*"|'{_PATH}[^']*'|\S+""", re.I)
+_LINES = re.compile(r"\r\n|[\n\r\v\u0085\u2028\u2029]")
+_FA_RUN = re.compile(r"[\u0620-\u063f\u0641-\u065f\u0670-\u06d3\u200c]+")
+_SWAP_CASE = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
+                           "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
+
+
+def literal(token):
+    word = token.strip(_EDGES)
+    return (token.startswith(_CODE) and token.endswith(_CODE) and len(token) > 1
+            or any(c.isdecimal() for c in token)
+            or bool(_LITERAL.fullmatch(word)) or word.lower() in _TOOLS)
+
+
+def english(word, book):
+    if word.lower() in _TOOLS:
+        return True
+    if len(word) == 2:
+        # Rare abbreviations such as "lk" can also be common Persian words (من).
+        return book.get(word.lower(), 99999) <= 3000
+    return 3 <= len(word) <= 80 and known(word, False, book)
+
+
 class Layout:
     def __init__(self, winkeys=False):
         self.forward, self.reverse = mappings(winkeys)
@@ -85,14 +122,112 @@ class Layout:
     def convert(self, text, from_fa):
         return text.translate(self.tables[int(from_fa)])
 
-    def flip(self, text, active_fa=False):
-        persian = sum(is_fa(c) for c in text)
-        english = sum(c.isascii() and c.isalpha() for c in text)
-        if persian == english:
-            persian = sum(c in self.reverse and c not in self.forward for c in text)
-            english = sum(c in self.forward and c not in self.reverse for c in text)
-        from_fa = active_fa if persian == english else persian > english
-        return self.convert(text, from_fa), "us" if from_fa else "ir"
+    def flip(self, text, active_fa=False, caps_lock=False):
+        """Correct independent lines and keep the layout of the last changed line."""
+        target = "ir" if active_fa else "us"
+        result = []
+        fence = None
+        multiline = bool(_LINES.search(text))
+        for row in text.splitlines(keepends=True):
+            marker = row.lstrip()[:3]
+            if fence or marker in (_CODE*3, "~~~"):
+                if fence == marker:
+                    fence = None
+                elif not fence:
+                    fence = marker
+                result.append(row)
+                continue
+            corrected, lang = self._line(row, active_fa, caps_lock, multiline)
+            result.append(corrected)
+            if row != corrected:
+                target = lang
+        return "".join(result), target
+
+    def _persian_context(self, raw, phrase):
+        en, fa = dictionaries()
+        count = persian = latin = 0
+        for token in raw:
+            for match in _FA_RUN.finditer(token):
+                word = match[0]
+                if len(word) > 80:
+                    continue
+                clean = normal(word, True)
+                if not clean:
+                    continue
+                count += 1
+                if (len(clean) >= 2 or clean == "و") and known(clean, True, fa):
+                    persian += 1
+                alt = self.convert(word, True)
+                if alt in ("a", "i", "I") or english(alt, en):
+                    latin += 1
+        if not count or (not phrase and count == 1):
+            return False
+        # A wrong-layout English sentence can contain Persian words like هس ("is").
+        if latin >= 2 and latin > persian and latin * 4 >= count * 3:
+            return False
+        return persian > 0 or count >= 2 and (latin > 0 or any(re.search("[a-zA-Z]", t) for t in raw))
+
+    def _line(self, line, active_fa, caps_lock, multiline):
+        terms = list(_TERMS.finditer(line))
+        phrase = multiline or len(terms) > 1
+        en, fa = dictionaries()
+        protected = [literal(t[0]) for t in terms]
+        words = [t[0].strip(_EDGES) for t in terms]
+        raw = [t[0] for t, skip in zip(terms, protected) if not skip]
+        if self._persian_context(raw, phrase):
+            # Unknown spellings in Persian prose are not proof of a layout error.
+            # Probe only unprotected text, then splice accepted changes into the original.
+            probe = list(line)
+            for term, skip in zip(terms, protected):
+                part = term[0]
+                if skip:
+                    probe[term.start():term.end()] = " " * len(part)
+                elif (3 <= len(part) <= 80 and part.isascii() and part.isupper()
+                      and not english(part, en) and self.convert(part.lower(), False) in fa):
+                    probe[term.start():term.end()] = part.lower()
+            changes = [c for c in scan("".join(probe), self) if c.checked]
+            for c in changes:
+                c.original = line[c.start:c.start+len(c.original)]
+            return apply(line, changes), "ir"
+
+        if phrase:
+            for i, word in enumerate(words):
+                part = terms[i][0]
+                if protected[i]:
+                    continue
+                if english(word, en):
+                    # Edge punctuation may itself be a Persian letter.
+                    protected[i] = word == part or self.convert(part.lower(), False) not in fa
+                elif part in ("I", "a"):
+                    protected[i] = any(english(words[j], en) for j in (i-1, i+1) if 0 <= j < len(words))
+        source = "".join(t[0] for t, skip in zip(terms, protected) if not skip)
+        persian = sum(is_fa(c) for c in source)
+        latin = sum(c.isascii() and c.isalpha() for c in source)
+        if persian == latin:
+            persian = sum(c in self.reverse and c not in self.forward for c in source)
+            latin = sum(c in self.forward and c not in self.reverse for c in source)
+        from_fa = active_fa if persian == latin else persian > latin
+        upper = sum("A" <= c <= "Z" for c in source)
+        lower = sum("a" <= c <= "z" for c in source)
+        fold = not from_fa and ((not lower and upper >= 3) or (caps_lock and upper > lower*2))
+        if multiline:
+            # A selected draft may also contain unrelated headings or table rows.
+            # Leave each such row unchanged unless a replacement has lexical support.
+            def recognized(part):
+                mapped = self.convert(part.translate(_SWAP_CASE) if fold else part, from_fa)
+                word = normal(mapped.strip(_EDGES), not from_fa)
+                return len(word) >= 2 and word in (en if from_fa else fa)
+            if not any(recognized(t[0]) for t, skip in zip(terms, protected) if not skip):
+                return line, "ir" if active_fa else "us"
+        pieces = []
+        pos = 0
+        for term, skip in zip(terms, protected):
+            if skip:
+                continue
+            part = term[0].translate(_SWAP_CASE) if fold else term[0]
+            pieces.extend([line[pos:term.start()], self.convert(part, from_fa)])
+            pos = term.end()
+        return "".join(pieces)+line[pos:], "us" if from_fa else "ir"
 
 
 def span(text, caret, selection=None, smart=False):
@@ -135,6 +270,7 @@ def dictionaries():
                     books[fa].setdefault(word, rank)
         for word in (HERE / ("extra-" + lang + ".txt")).read_text(encoding="utf-8").split():
             books[fa][normal(word, fa)] = 1
+    books[0].update(dict.fromkeys(_TOOLS, 1))
     return books
 
 
@@ -185,11 +321,10 @@ EDGE = ";,.'[]\\"
 NAMES = ("Python JavaScript TypeScript ChatGPT OpenAI GitHub GitLab Windows PowerPoint Excel "
          "Word Chrome Firefox Outlook Microsoft Linux Android Telegram WhatsApp YouTube Photoshop "
          "VSCode API HTTP HTTPS USB SQL JSON HTML CSS PDF UTF VPN WiFi Bluetooth Docker Google Ubuntu").split()
-_CODE = chr(96)
 _SKIP = re.compile(
     rf"{_CODE}{{3}}[\s\S]*?(?:{_CODE}{{3}}|\Z)|~{{3}}[\s\S]*?(?:~{{3}}|\Z)|{_CODE}[^{_CODE}\n]*{_CODE}"
     r"|(?:https?://|ftp://|www\.)\S+|(?<![\w.+-])[\w.+-]+@[\w.-]+\.[a-z]{2,}|[@#][\w\u200c]+"
-    r"|(?:[a-z]:[\\/]|/|\./|~/)\S+|(?<![\w.-])(?:[a-z0-9_-]+\.)+[a-z]{2,}(?:/\S*)?"
+    rf"""|"{_PATH}[^"\n]*"|'{_PATH}[^'\n]*'|{_PATH}\S+|(?<![\w.-])(?:[a-z0-9_-]+\.)+[a-z]{{2,}}(?:/\S*)?"""
     r"|(?<![\w\u200c])[\w\u200c]*[\d_][\w\u200c]*", re.I)
 _TOKEN = re.compile(r"[a-zA-Z;,.'\[\]\\]+|[\u0620-\u063f\u0641-\u065f\u0670-\u06d3\u200c]+")
 
@@ -217,11 +352,11 @@ def scan(text, layout):
             changes.append(Change(start, name, aliases[name], line, len(name) >= 4, 1, True))
             continue
         for match in _TOKEN.finditer(word):
-            raw = match[0]
-            at = start + match.start()
+            raw = match[0].strip("\u200c")
+            at = start + match.start() + len(match[0])-len(match[0].lstrip("\u200c"))
             fa = not raw.isascii()
             core = raw if fa else raw.strip(EDGE)
-            if not core or len(raw) > 64 or known(core, fa, books[fa]):
+            if len(raw) < 2 or len(raw) > 64 or (known(core, True, books[1]) if fa else english(core, books[0])):
                 continue
             if not fa and (core.isupper() or any(ch.isupper() for ch in core[1:])):
                 continue

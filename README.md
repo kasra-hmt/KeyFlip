@@ -8,18 +8,22 @@ Windows 1.4.5 accounts for Caps Lock in direct conversion. For example, `SGHL O,
 
 | Platform | Download | Setup |
 |---|---|---|
-| Windows 10 and 11 | [KeyFlip.exe](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.8/KeyFlip.exe) | [Windows](Readme-fa.txt) |
-| macOS 13+ · Apple silicon and Intel | [KeyFlip.app in ZIP](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.7/KeyFlip-macOS-1.4.7.zip) | [macOS](macos/README.md) |
-| Ubuntu and Debian | [Debian package](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.7/keyflip_1.4.7-1_all.deb) | [X11 and Wayland](linux/README.md) |
-| Other Linux distributions | [Portable archive](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.7/KeyFlip-Linux-1.4.7.tar.gz) | [Dependencies](linux/README.md#portable-build) |
+| Windows 10 and 11 | [KeyFlip.exe](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.9/KeyFlip.exe) | [Windows](Readme-fa.txt) |
+| macOS 13+ · Apple silicon and Intel | [KeyFlip.app in ZIP](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.9/KeyFlip-macOS-1.4.9.zip) | [macOS](macos/README.md) |
+| Ubuntu and Debian | [Debian package](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.9/keyflip_1.4.9-1_all.deb) | [X11 and Wayland](linux/README.md) |
+| Other Linux distributions | [Portable archive](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.9/KeyFlip-Linux-1.4.9.tar.gz) | [Dependencies](linux/README.md#portable-build) |
 
-The Windows executable is unsigned and may trigger Microsoft SmartScreen. The Mac build is ad hoc signed and has not been notarized by Apple. The GNOME Wayland extension is experimental. Release notes and SHA-256 checksums are available for [Windows 1.4.8](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.8) and [macOS and Linux 1.4.7](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.7).
+The Windows executable is unsigned and may trigger Microsoft SmartScreen. The Mac build is ad hoc signed and has not been notarized by Apple. The GNOME Wayland extension is experimental. [Download the 1.4.9 packages and checksums](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.9).
 
-On Windows 1.4.8, **F10**, **Ctrl+Alt+K** and **Ctrl+Alt+J** preserve recognized English words inside a phrase, common commands, flags and inline code. For example, `sghl systemctl status o,f` becomes «سلام systemctl status خوب». Recognition is offline and can miss unfamiliar names or ambiguous abbreviations. Use **Ctrl+F10** to review individual changes or choose an explicit direction in the manual window to convert every key.
+On all three platforms, try **F10** on «فایل دخفثس رو پیدا کن». The result is «فایل notes رو پیدا کن». When KeyFlip recognizes a Persian sentence, it corrects likely keyboard mistakes and preserves unfamiliar spellings. An isolated word can still be converted directly. In a long selection, different lines can use different languages. Review ambiguous names or short phrases with **Ctrl+F10**.
+
+Release the shortcut keys before typing. On Windows and Linux, **Shift+F10** can open the editor's context menu. KeyFlip leaves that shortcut available to the editor. To reverse an edit, use the editor's Undo command where supported. Pressing F10 again runs detection on the new text.
+
+On Windows 1.4.9, **F10**, **Ctrl+Alt+K** and **Ctrl+Alt+J** preserve recognized English words inside a phrase, common commands, flags and inline code. For example, `sghl systemctl status o,f` becomes «سلام systemctl status خوب». Recognition is offline and can miss unfamiliar names or ambiguous abbreviations. Use **Ctrl+F10** to review individual changes or choose an explicit direction in the manual window to convert every key.
 
 ## Updating on macOS and Linux
 
-Install 1.4.7 manually once. On macOS, choose **بررسی به‌روزرسانی…** from the menu bar and confirm the installation. On Linux, clear the manual editor after saving your work and click **بررسی به‌روزرسانی** at the top of the window. This also installs the update if available. Debian and Ubuntu may ask for administrator approval. Portable installations need a writable folder.
+If you have a version older than 1.4.7, install 1.4.9 manually once. On macOS, choose **بررسی به‌روزرسانی…** from the menu bar and confirm the installation. On Linux, clear the manual editor after saving your work and click **بررسی به‌روزرسانی** at the top of the window. This also installs the update if available. Debian and Ubuntu may ask for administrator approval. Portable installations need a writable folder.
 
 The check runs only on request. It looks for the newest stable package for your installation among the last 100 GitHub releases and verifies its size and SHA-256 against GitHub before installation. It sends no draft or clipboard content. KeyFlip restarts after installation. See the [Mac](macos/README.md) and [Linux](linux/README.md) guides for permissions and limitations.
 
@@ -41,13 +45,17 @@ The check contacts GitHub only on request. It sends no draft or clipboard text. 
 
 ### نصب در لینوکس
 
-در اوبونتو یا دبیان [بستهٔ نصب](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.7/keyflip_1.4.7-1_all.deb) را بگیر. در پوشهٔ دانلود فرمان <code dir="ltr">sudo apt install ./keyflip_1.4.7-1_all.deb</code> را اجرا کن. در X11 برنامه را از منو باز کن. در GNOME روی Wayland، پس از خروج و ورود دوباره، افزونهٔ KeyFlip را فعال کن. [راهنمای فارسی لینوکس و محدودیت‌ها](linux/README.md)
+در اوبونتو یا دبیان [بستهٔ نصب](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.9/keyflip_1.4.9-1_all.deb) را بگیر. در پوشهٔ دانلود فرمان <code dir="ltr">sudo apt install ./keyflip_1.4.9-1_all.deb</code> را اجرا کن. در X11 برنامه را از منو باز کن. در GNOME روی Wayland، پس از خروج و ورود دوباره، افزونهٔ KeyFlip را فعال کن. [راهنمای فارسی لینوکس و محدودیت‌ها](linux/README.md)
 
 ### نصب در ویندوز
 
 در بخش <bdi>Releases</bdi> فایل <bdi>KeyFlip.exe</bdi> را بگیر و اجرا کن. آیکن برنامه کنار ساعت ویندوز ظاهر می‌شود. از منوی راست‌کلیک می‌توانی اجرای خودکار با ورود به ویندوز و نوع چیدمان فارسی را تنظیم کنی.
 
 ### میان‌برها
+
+در نسخهٔ ۱٫۴٫۹ ویندوز، مک و لینوکس، اگر «فایل دخفثس رو پیدا کن» را تبدیل کنی، نتیجه «فایل notes رو پیدا کن» می‌شود. این قابلیت برای تشخیص چیدمان اشتباه است و غلط‌گیر املایی نیست. برای دیدن پیشنهادها پیش از تغییر از <bdi>Ctrl+F10</bdi> استفاده کن.
+
+کلید میان‌بر را رها کن و بعد به تایپ ادامه بده. در ویندوز و لینوکس، <bdi>Shift+F10</bdi> ممکن است منوی راست‌کلیک برنامهٔ مقصد را باز کند. برای بازگرداندن آخرین ویرایش از دستور Undo در همان برنامه استفاده کن. زدن دوبارهٔ F10 متن جدید را دوباره بررسی می‌کند.
 
 در ویندوز از نسخهٔ ۱٫۴٫۸، تبدیل مستقیم واژه‌های انگلیسی شناخته‌شده در جمله و دستورهای رایج را حفظ می‌کند. مثلاً <bdi>sghl systemctl status o,f</bdi> به «سلام systemctl status خوب» تبدیل می‌شود. تشخیص محلی است و ممکن است در نام‌های خاص و مخفف‌ها اشتباه کند. برای مرور تغییرها پیش از اعمال، <bdi>Ctrl+F10</bdi> را بزن.
 
@@ -60,7 +68,7 @@ The check contacts GitHub only on request. It sends no draft or clipboard text. 
 
 ### به‌روزرسانی مک و لینوکس
 
-اگر نسخهٔ قدیمی داری، ابتدا نسخهٔ ۱٫۴٫۷ را یک بار دستی نصب کن. در مک از آیکون نوار منو **بررسی به‌روزرسانی…** را بزن و نصب را تأیید کن. در لینوکس بعد از ذخیره و پاک کردن متن کادر، بالای پنجره **بررسی به‌روزرسانی** را بزن. برنامه نسخهٔ پایدار مناسب دستگاهت را بررسی و در صورت وجود نسخهٔ تازه، نصب می‌کند و دوباره باز می‌شود. در اوبونتو و دبیان ممکن است سیستم اجازهٔ مدیر را بخواهد.
+اگر نسخه‌ات قدیمی‌تر از ۱٫۴٫۷ است، نسخهٔ ۱٫۴٫۹ را یک بار دستی نصب کن. در مک از آیکون نوار منو **بررسی به‌روزرسانی…** را بزن و نصب را تأیید کن. در لینوکس بعد از ذخیره و پاک کردن متن کادر، بالای پنجره **بررسی به‌روزرسانی** را بزن. برنامه نسخهٔ پایدار مناسب دستگاهت را بررسی و در صورت وجود نسخهٔ تازه، نصب می‌کند و دوباره باز می‌شود. در اوبونتو و دبیان ممکن است سیستم اجازهٔ مدیر را بخواهد.
 
 ### به‌روزرسانی ویندوز
 
@@ -102,6 +110,8 @@ Run these commands from the repository root in Windows PowerShell with .NET Fram
 The optional `tests\Check.exe --update-live` check downloads and verifies the public Windows release in memory without installing it. To publish an update, build `KeyFlip.exe` with assembly version `X.Y.Z.0` and attach it to a stable `vX.Y.Z` release in this repository. Keep the restart handshake compatible with earlier updaters.
 
 The output is `KeyFlip.exe`. To try the shortcuts, run it once, open [the sample](KeyFlip-Sample.txt) in a text editor, then press **Ctrl+F10** to review suggested changes before applying them.
+
+With Node.js 22+ and Chrome installed at the path in `tests/Chromium.cjs`, run `node tests/Chromium.cjs` after building the tests. This uses a separate headless browser profile and synthetic text. It checks editable HTML, textarea, search and combo boxes. It verifies selection and neighboring text and checks for Enter and context-menu events. The bridge exercises the conversion and editor navigation logic without a physical keyboard or a signed-in chat session.
 
 ## Dictionary credits
 

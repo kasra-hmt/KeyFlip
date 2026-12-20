@@ -38,7 +38,7 @@ internal sealed class WordBook {
          "git nginx apache2 httpd ufw iptables nft netstat ip ping dig nslookup traceroute "+
          "ls cd pwd chmod chown grep awk sed cat tail head mkdir touch find ps top htop "+
          "docker podman compose kubectl helm ansible terraform npm pip python3 node "+
-         "mysql mariadb postgres postgresql redis openssl powershell winget cmd").Split(' '),
+         "mysql mariadb postgres postgresql redis openssl powershell winget cmd os cidr vmware vcenter").Split(' '),
         StringComparer.OrdinalIgnoreCase);
     internal static bool Command(string s){
         return Tools.Contains(s)||s.Length>3&&s.EndsWith("ctl",StringComparison.OrdinalIgnoreCase)&&Word(s,false);
@@ -140,6 +140,10 @@ internal static class SmartWords {
         return new Finding{Original=raw,Replacement=alt,Start=start,Line=line,FromFa=fa,Rank=rank,Strong=strong,Use=strong};
     }
     static void AnalyzeRun(WordReport report,int a,int end,int line,bool fa,Layout m,WordBook b){
+        if(fa){
+            while(a<end&&report.Source[a]=='\u200c')a++;
+            while(end>a&&report.Source[end-1]=='\u200c')end--;
+        }
         if(end<=a)return;string raw=report.Source.Substring(a,end-a);
         if(fa){var f=Candidate(raw,a,line,true,m,b);if(f!=null)report.Changes.Add(f);return;}
         int l=a,r=end;while(l<r&&Key(report.Source[l]))l++;while(r>l&&Key(report.Source[r-1]))r--;

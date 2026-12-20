@@ -59,11 +59,18 @@ async function connect(url){
  }
  const long=Array(8).fill('sghl nkdh').join(' '),longFa=long.replaceAll('sghl nkdh','سلام دنیا');
  // before/after lines, caret offset within middle row, optional manual selection length.
+ const draft='برو برام اطلاعتشو رو درار و دخفثس رو هم پیدا کن',fixed=draft.replace('دخفثس','notes');
  const cases=[
+ ['Persian draft',draft,fixed,draft.length,0,'rtl'],
+ ['Persian draft selection',draft,fixed,0,draft.length,'rtl'],
+ ['Persian draft backup',draft,fixed,0,draft.length,'backup'],
+ ['Persian draft repeated',fixed,fixed,fixed.length,0,'rtl'],
+ ['Persian draft word',draft,fixed,draft.indexOf('دخفثس'),5,'rtl'],
  ['caret at end','sghl o,f isjd','سلام خوب هستی',13],['caret at start','sghl','سلام',0],['caret in middle','sghl','سلام',2],
  ['reverse Persian','اثممخ','hello',3],['blank','','',0],['spaces','  sghl  ','  سلام  ',3],
  ['wrapped English',long,longFa,32],['wrapped end',long,longFa,long.length],
- ['wrapped Persian',longFa,long,38],['explicit selection','ABC sghl DEF','ABC سلام DEF',4,4],
+ ['wrapped Persian',longFa,longFa,38],['wrapped wrong Persian',Array(8).fill('اثممخ صخقمی').join(' '),Array(8).fill('hello world').join(' '),38],
+ ['explicit selection','ABC sghl DEF','ABC سلام DEF',4,4],
  ['no range provider','sghl','سلام',2,0,'unknown'],['no paragraph hint','اثممخ','hello',2,0,'visual'],
  ['single wrapped draft',long,longFa,38,0,'whole'],['emoji','🙂 sghl','🙂 سلام',5],
  ['right-to-left','اثممخ','hello',2,0,'rtl'],['reverse selection','ABC اثممخ DEF','ABC hello DEF',4,5],
@@ -88,7 +95,7 @@ async function connect(url){
  for(const tag of ['contenteditable','textarea','search','combobox']) for(const [name,src,dst,at,manual=0,mode=''] of cases){
    const search=tag==='search'||tag==='combobox';
    if(process.env.KEYFLIP_TEST_ONLY&&!name.includes(process.env.KEYFLIP_TEST_ONLY))continue;
-   if(search&&mode!=='backup'&&!['caret at end','blank','reverse Persian','explicit selection','single wrapped draft','reverse selection'].includes(name))continue;
+   if(search&&!name.startsWith('Persian draft')&&mode!=='backup'&&!['caret at end','blank','reverse Persian','explicit selection','single wrapped draft','reverse selection'].includes(name))continue;
    const rows=mode==='whole'||search?[src]:['keep this',src,'keep that'],row=rows.length===1?0:1;
    await js('('+function(tag,rows,row,at,manual,rtl){
      document.body.innerHTML='<p>Untouched heading</p><input id="neighbor" value="keep me">';
@@ -99,7 +106,9 @@ async function connect(url){
      if(tag==='combobox'){b.setAttribute('role','combobox');b.setAttribute('aria-expanded','false');}
      if(tag==='contenteditable'){b.contentEditable=true;for(const s of rows){let p=document.createElement('p');p.style.margin='0';if(s)p.textContent=s;else p.append(document.createElement('br'));b.append(p);}}
      else b.value=rows.join('\n');
-     document.body.append(b);b.focus();window.enters=0;b.onkeydown=e=>{if(e.key==='Enter')window.enters++;};
+     document.body.append(b);b.focus();window.enters=0;window.menus=0;
+     document.oncontextmenu=()=>{window.menus++;};
+     b.onkeydown=e=>{if(e.key==='Enter')window.enters++;};
      if(tag!=='contenteditable'){let i=rows.slice(0,row).reduce((a,s)=>a+s.length+1,0)+at;b.setSelectionRange(i,i+manual);}
      else{const node=b.children[row].firstChild;const r=new Range();r.setStart(node,at);r.setEnd(node,at+manual);getSelection().removeAllRanges();getSelection().addRange(r);}
    }.toString()+')('+[tag,rows,row,at,manual,mode==='rtl'].map(x=>JSON.stringify(x)).join(',')+')');
@@ -146,7 +155,7 @@ async function connect(url){
    runner.stdin.end();let expected=[...rows];expected[row]=dst;
    const refused=name==='backup moved'||name==='backup empty selection';
    const actual=await text(),ok=(refused?status!=null&&status!=='no reply':status===null)&&actual===expected.join('\n')&&await js("window.enters===0&&document.activeElement===box&&neighbor.value==='keep me'&&neighbor.selectionStart===neighbor.selectionEnd");
-   if(!ok){failed++;console.log('FAIL',tag,name,JSON.stringify({status,actual}));}
+   if(!ok||await js('window.menus!==0')){failed++;console.log('FAIL',tag,name,JSON.stringify({status,actual}));}
  }
  console.log(checked+' Chromium composer cases, '+failed+' failures.');if(failed)process.exitCode=1;
 })().catch(e=>{console.error(e.message);process.exitCode=1;}).finally(async()=>{if(tab)tab.ws.close();if(browser){await browser.send('Browser.close').catch(()=>{});browser.ws.close();}else if(child.exitCode==null)child.kill();});

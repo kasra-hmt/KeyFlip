@@ -214,16 +214,18 @@ internal static class ActionEngine {
     internal static async Task<string> Run(IntPtr w,Target t,bool allowClipboard=true,bool waitForK=false) {
         if(!t.Same()||t.IsShell())return "یک کادر نوشتن متن را انتخاب کن.";
         Selection first=null;
-        if(waitForK){
+        if(waitForK||Win.F10Down){
+            int start=0,end=0;
+            if(t.Native&&!Win.Range(t.Field,out start,out end))return Selection.NeedSelection;
             // Browser inputs can share one HWND. Pin the focused UIA element before waiting.
             first=t.Native?null:await Probe((Func<Selection>)Selection.Inspect);
-            for(int i=0;Win.Modifiers()||Win.GetAsyncKeyState(75)<0;i++){
+            for(int i=0;Win.Modifiers()||(waitForK&&Win.GetAsyncKeyState(75)<0);i++){
                 if(!t.Same()||Win.GetAsyncKeyState(1)<0||Win.GetAsyncKeyState(2)<0)return ChatLine.Changed;
                 if(i>=100)return "کلیدهای میان‌بر را رها کن و دوباره امتحان کن.";
                 await Task.Delay(15);
             }
             if(first!=null&&first.Stop!=null)return first.Stop;
-            if(!t.Same()||Win.Modifiers())return ChatLine.Changed;
+            if(!t.Same()||Win.Modifiers()||(t.Native&&!Win.At(t.Field,start,end)))return ChatLine.Changed;
         }
         int a=0,b=0,caret=-1;
         if(t.Native) {

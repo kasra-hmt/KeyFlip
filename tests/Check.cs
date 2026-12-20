@@ -9,6 +9,8 @@ using System.Windows.Forms;
 
 namespace KeyFlip {
 internal static class Check {
+    const string PersianDraft="برو برام اطلاعتشو رو درار و دخفثس رو هم پیدا کن";
+    const string PersianResult="برو برام اطلاعتشو رو درار و notes رو هم پیدا کن";
     static int count,fail;
     static void Eq(string expected,string actual,string message) {
         count++;if(expected!=actual){fail++;Console.WriteLine("FAIL "+message+" (expected "+Codes(expected)+" got "+Codes(actual)+")");}
@@ -98,6 +100,44 @@ internal static class Check {
             Eq("سلام",m.ConvertTyped("SGHL",false,false,out reverse),"Caps Lock released before conversion");
             Eq("hello",m.ConvertTyped("اثممخ",false,true,out reverse),"Persian input unaffected by Caps Lock");
             Eq("True",reverse.ToString(),"destination English");
+            Eq(PersianResult,m.ConvertTyped(PersianDraft,true,false,out reverse),"Persian sentence with one English word");
+            Eq("False",reverse.ToString(),"continue a Persian sentence in Persian");
+            Eq(PersianResult,m.ConvertTyped(PersianResult,false,true,out reverse),"repeat F10 preserves corrected sentence");
+            Eq(PersianResult,m.ConvertTyped(m.Convert(PersianDraft,true),false,false,out reverse),"recover earlier whole-line conversion");
+            Eq("سلام notes، خوبی؟",m.ConvertTyped("سلام دخفثس، خوبی؟",false,false,out reverse),"Persian punctuation");
+            Eq("سلام خوب هستی و API",m.ConvertTyped("سلام O,F ISJD و API",true,true,out reverse),"Caps Lock in Persian context");
+            Eq("فایل notes رو توی GitHub پیدا کن",m.ConvertTyped("فایل دخفثس رو توی GitHub پیدا کن",true,false,out reverse),"English name in a Persian draft");
+            Eq("متن notes رو هم پیدا کن",m.ConvertTyped("متن دخفثس رو هم پیدا کن",false,false,out reverse),"web example");
+            Eq("سلام،notes،خوبی؟",m.ConvertTyped("سلام،دخفثس،خوبی؟",true,false,out reverse),"no spaces around commas");
+            Eq("و notes",m.ConvertTyped("و دخفثس",true,false,out reverse),"one-letter conjunction");
+            Eq("اطلاعتشو درار notes",m.ConvertTyped("اطلاعتشو درار دخفثس",true,false,out reverse),"unlisted colloquial words");
+            Eq("اطلاعتشو درار notes",m.ConvertTyped("اطلاعتشو درار notes",true,false,out reverse),"unlisted colloquial repeat");
+            Eq("اطلاعتشو درار",m.ConvertTyped("اطلاعتشو درار",true,false,out reverse),"unknown Persian without English evidence");
+            Eq("بعد notes بعد",m.ConvertTyped("بعد دخفثس بعد",true,false,out reverse),"ambiguous words in Persian context");
+            Eq("بعد notes",m.ConvertTyped("بعد دخفثس",true,false,out reverse),"common Persian word or fun");
+            if(std)Eq("فایل‌ها رو می‌خوانید؟",m.ConvertTyped("thdgBih v, ldBo,hkdn?",true,false,out reverse),"Shift+B in standard layout");
+            Eq("فایل notes\u200c رو",m.ConvertTyped("فایل دخفثس\u200c رو",true,false,out reverse),"trailing zero width non-joiner");
+            const string records="host1,192.0.2.1,Ubuntu,22\r\n198.51.100.10:8080\n";
+            Eq(records+PersianResult,m.ConvertTyped(records+PersianDraft,true,false,out reverse),"network inventory");
+            const string headers="گیت‌هاب:\nچک‌لیست 👨‍💻\nVMware vCenter Cluster\nhost\tip\tos\tnotes\n۱۹۲.۰.۲.۳۱\nIPv4 / CIDR\n";
+            Eq(headers+PersianResult,m.ConvertTyped(headers+PersianDraft,true,false,out reverse),"unrelated headers and numbers");
+            Eq("سلام '/var/lib/my app/cache'",m.ConvertTyped("sghl '/var/lib/my app/cache'",false,false,out reverse),"single quoted path");
+            Eq("متن notes در من/دخفثس",m.ConvertTyped("متن دخفثس در من/دخفثس",true,false,out reverse),"relative Unicode path");
+            const string options="ssh user@192.0.2.17 -p 2222 192.0.2.1/24 \"C:\\Program Files\\Demo\\app.exe\"";
+            Eq("سلام "+options,m.ConvertTyped("sghl "+options,true,false,out reverse),"numeric arguments and quoted path");
+            const string code="```txt\nsghl دخفثس\n```\n";
+            Eq(code+PersianResult,m.ConvertTyped(code+PersianDraft,true,false,out reverse),"preserve fenced code");
+            Eq("اینارو اطلاعاتشو در بیار سیستم عامل و همچنین notes رو برام در بیار",
+                m.ConvertTyped("hdkhv, hxghuhja, nv fdhv sdsjl uhlg , il]kdk notes v, fvhl nv fdhv",false,false,out reverse),"recover converted notes sentence");
+            Eq("فایل hello و notes رو پیدا کن",m.ConvertTyped("فایل اثممخ و دخفثس رو پیدا کن",true,false,out reverse),"two corrections in Persian");
+            Eq("این متن درست است",m.ConvertTyped("این متن درست است",false,false,out reverse),"correct Persian unchanged");
+            Eq("این متن درست است\r\nhello world\n"+PersianResult,m.ConvertTyped("این متن درست است\r\nاثممخ صخقمی\n"+PersianDraft,true,false,out reverse),"independent lines");
+            Eq("این /tmp/دخفثس و `دخفثس` و notes",m.ConvertTyped("این /tmp/دخفثس و `دخفثس` و دخفثس",true,false,out reverse),"protect code and path");
+            Eq("notes",m.ConvertTyped("دخفثس",true,false,out reverse),"direct individual word");
+            Eq("hello world",m.ConvertTyped("اثممخ صخقمی",true,false,out reverse),"all words mistyped");
+            foreach(string phrase in new[]{"this is a test","what is this","do you know the answer","how do I fix this"})
+                Eq(phrase,m.ConvertTyped(m.Convert(phrase,false),true,false,out reverse),"short cross-language collision "+phrase);
+            Eq("True",reverse.ToString(),"continue an English sentence in English");
             Eq("سلام systemctl status خوب هستی",m.ConvertTyped("sghl systemctl status o,f isjd",false,false,out reverse),"command embedded in Persian");
             Eq("False",reverse.ToString(),"mixed command leaves Persian active");
             Eq("سلام systemctl status",m.ConvertTyped("SGHL systemctl status",false,false,out reverse),"command excluded from Caps Lock detection");
@@ -345,6 +385,33 @@ internal static class Check {
             }
         }
     }
+    static async Task HeldKeyChecks(HotWindow h,TextBox field){
+        foreach(bool moved in new[]{true,false}){
+            field.Text="first sghl last";
+            field.Select(6,4);
+            Win.FixtureF10=true;
+            Task<string> pending;
+            try{
+                pending=ActionEngine.Shortcut(h.Handle,new Target(field),1);
+                await Task.Delay(75);
+                Eq("False",pending.IsCompleted.ToString(),"wait for F10 release");
+                Eq("first sghl last",field.Text,"no edit on held F10");
+                Eq("sghl",field.SelectedText,"no temporary selection on held F10");
+                if(moved)field.Select(0,5);
+            }finally{Win.FixtureF10=false;}
+            string message=await pending;
+            Eq(moved?ChatLine.Changed:"",message??"","guard moved selection");
+            Eq(moved?"first sghl last":"first سلام last",field.Text,"hold and release");
+        }
+        Win.FixtureF10=true;
+        try{
+            field.Text="sghl";field.Select(4,0);
+            string message=await ActionEngine.Shortcut(h.Handle,new Target(field),1);
+            Eq("True",(!string.IsNullOrEmpty(message)).ToString(),"held key times out");
+            Eq("sghl",field.Text,"timeout preserves text");
+            Eq("",field.SelectedText,"timeout leaves caret collapsed");
+        }finally{Win.FixtureF10=false;}
+    }
     static async Task BackupChecks(HotWindow h,TextBox field){
         string before=new string('x',3200)+"\r\nمتن درست ",after=" بقیه درست است\r\nkeep this";
         string saved="previous";
@@ -354,8 +421,8 @@ internal static class Check {
         await ActionEngine.Shortcut(h.Handle,target,5,save);
         Eq("keep sghl unchanged",field.Text,"backup must never fall back to a line");
         Eq("previous",saved,"no result without selection");
-        string[] from={"اثممخ","sghl o,f isjd","sghl\r\nnkdh","SGHL O,F ISJD","sghl systemctl status o,f"},
-                 to={"hello","سلام خوب هستی","سلام\r\nدنیا","سلام خوب هستی","سلام systemctl status خوب"};
+        string[] from={"اثممخ","sghl o,f isjd","sghl\r\nnkdh","SGHL O,F ISJD","sghl systemctl status o,f",PersianDraft},
+                 to={"hello","سلام خوب هستی","سلام\r\nدنیا","سلام خوب هستی","سلام systemctl status خوب",PersianResult};
         for(int i=0;i<from.Length;i++){
             field.Text=before+from[i]+after;field.Select(before.Length,from[i].Length);
             Eq("",await ActionEngine.Shortcut(h.Handle,target,5,save)??"","backup status");
@@ -444,19 +511,21 @@ internal static class Check {
                     try{
                         form.Activate();edit.Focus();await Task.Delay(180);
                         if(fixture){
-                            try{await BackupChecks(h,edit);}
+                            try{await HeldKeyChecks(h,edit);await BackupChecks(h,edit);}
                             catch(Exception error){Console.WriteLine("Backup checks failed "+error.Message);fail++;}
                             string question=(Options.Standard(new Target(edit).HKL)?"ms":@"\s")+" ]vh lk systemctl status ldckl kldhvi ][,vd ]; ;kl";
+                            foreach(string source in new[]{question,PersianDraft,PersianResult})
                             foreach(bool select in new[]{true,false}){
-                                edit.Text="before\r\n"+question+"\r\nafter";
-                                edit.Select(8,select?question.Length:0);
+                                string result=source==question?"پس چرا من systemctl status میزنم نمیاره چجوری چک کنم":PersianResult;
+                                edit.Text="before\r\n"+source+"\r\nafter";
+                                edit.Select(8,select?source.Length:0);
                                 done=new TaskCompletionSource<string>();
                                 PostMessage(h.Handle,0x312,(IntPtr)1,IntPtr.Zero);
                                 if(await Task.WhenAny(done.Task,Task.Delay(4000))!=done.Task){fail++;return;}
                                 Eq("",await done.Task??"","technical F10 response");
-                                Eq("before\r\nپس چرا من systemctl status میزنم نمیاره چجوری چک کنم\r\nafter",edit.Text,"technical F10 selection="+select);
-                                edit.Undo();
-                                Eq("before\r\n"+question+"\r\nafter",edit.Text,"technical undo");
+                                Eq("before\r\n"+result+"\r\nafter",edit.Text,"F10 selection="+select);
+                                if(source!=result)edit.Undo();
+                                Eq("before\r\n"+source+"\r\nafter",edit.Text,"undo or repeated F10");
                             }
                         }
                         string wrapped=string.Join(" ",new string[]{"sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl"});

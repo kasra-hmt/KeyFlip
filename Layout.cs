@@ -48,21 +48,37 @@ internal sealed class Layout {
     static readonly Regex Location=new Regex(
         @"(?<!\S)(?:https?://|www\.|[a-z]:[\\/]|\\\\|(?:\.{1,2}|~)?/)\S+",
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
-    static readonly Regex Token=new Regex(@"`[^`\r\n]+`|\S+",RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
+    static readonly Regex Token=new Regex(@"`[^`\r\n]+`|(?<quote>[""'])(?:[a-zA-Z]:[\\/]|/|\\\\)[^\r\n]*?\k<quote>|\S+",RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
     static readonly Regex Technical=new Regex(
         @"^(?:--?[a-zA-Z][\w.-]*(?:=\S+)?|[a-zA-Z][\w]*[.@_/-][\w.@+/-]+|[\w.+-]+@[\w.-]+\.[a-zA-Z]+|[a-zA-Z]+\d+[\w.-]*)$",
         RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
     static readonly char[] Edges=".,;:!?(){}[]<>\"'«»،؛؟".ToCharArray();
-    bool KeepToken(string token,bool phrase,bool mixed){
+    static bool Literal(string token){
         if(Location.IsMatch(token))return true;
+        if(token.Length>2&&(token[0]=='"'||token[0]=='\'')&&token[token.Length-1]==token[0]&&Location.IsMatch(token.Substring(1)))return true;
+        // Keep identifiers, addresses, ports and numeric arguments byte-for-byte.
+        foreach(char c in token)if(char.IsDigit(c)||c=='\u200d')return true;
         if(token.Length>1&&token[0]=='`'&&token[token.Length-1]=='`')return true;
         string word=token.Trim(Edges);
+        if(word.IndexOf('/')>=0&&word.Length>1)return true;
+        return word.Length!=0&&(WordBook.Command(word)||Technical.IsMatch(word));
+    }
+    bool KeepToken(string token,bool phrase){
+        if(Literal(token))return true;
+        string word=token.Trim(Edges);
         if(word.Length==0)return false;
-        if(WordBook.Command(word)||Technical.IsMatch(word))return true;
         // A single selection remains a direct conversion, including ambiguous words.
         if(!phrase||word.Length>80)return false;
         var book=WordBook.Instance.Value;
-        if(mixed&&WordBook.Persian(word[0]))return book.PlausibleSource(word,true);
+        if(word.Length>=4){
+            for(int i=1;i<word.Length;i++){
+                if(!char.IsUpper(word[i])||!char.IsLower(word[i-1]))continue;
+                // Shift+B is the standard Persian half-space, often after می or before ها.
+                if(Standard&&word[i]=='B'&&(word.StartsWith("ldB",StringComparison.Ordinal)||
+                    word.StartsWith("kldB",StringComparison.Ordinal)||book.PlausibleSource(Convert(word,false),true)))continue;
+                return true;
+            }
+        }
         if(!book.LikelyEnglish(word))return false;
         // A leading bracket or semicolon can be a letter on the Persian keyboard.
         if(word!=token&&book.Rank(Convert(token.ToLowerInvariant(),false),true)>0)return false;
@@ -74,19 +90,109 @@ internal sealed class Layout {
         return word.Length>=2&&word.Length<=80&&WordBook.Instance.Value.LikelyEnglish(word);
     }
     internal string ConvertTyped(string text,bool currentIsFa,bool capsLock,out bool fromFa){
+        if(text.IndexOfAny(Selection.Breaks)<0&&!Fence(text))
+            return ConvertLine(text,currentIsFa,capsLock,false,out fromFa);
+        // A selected draft can contain independent languages on adjacent lines.
+        var result=new StringBuilder(text.Length);
+        fromFa=currentIsFa;
+        string fence=null;
+        for(int start=0;start<text.Length;){
+            int end=text.IndexOfAny(Selection.Breaks,start);
+            if(end<0)end=text.Length;
+            if(end>start){
+                string line=text.Substring(start,end-start);
+                if(fence!=null||Fence(line)){
+                    string trimmed=line.TrimStart();
+                    if(fence==null)fence=trimmed.Substring(0,3);
+                    else if(trimmed.StartsWith(fence,StringComparison.Ordinal))fence=null;
+                    result.Append(line);
+                }else{
+                    bool direction;
+                    string converted=ConvertLine(line,currentIsFa,capsLock,true,out direction);
+                    if(converted!=line)fromFa=direction;
+                    result.Append(converted);
+                }
+            }
+            if(end<text.Length)result.Append(text[end]);
+            start=end+1;
+        }
+        return result.ToString();
+    }
+    static bool Fence(string line){
+        string s=line.TrimStart();
+        return s.StartsWith("```",StringComparison.Ordinal)||s.StartsWith("~~~",StringComparison.Ordinal);
+    }
+    bool PersianContext(MatchCollection words,bool phrase){
+        int count=0,persian=0,english=0;
+        bool common=false;
+        foreach(Match token in words){
+            string value=token.Value;
+            if(Literal(value))continue;
+            for(int i=0;i<value.Length;){
+                if(!WordBook.Persian(value[i])){
+                    i++;
+                    continue;
+                }
+                int start=i++;
+                while(i<value.Length&&WordBook.Persian(value[i]))i++;
+                if(i-start>80)continue;
+                string word=value.Substring(start,i-start);
+                string normal=WordBook.Normal(word,true);
+                if(normal.Length==0||normal.Length==1&&word.Length!=1)continue;
+                count++;
+                var book=WordBook.Instance.Value;
+                if((normal.Length>=2||word=="و")&&book.PlausibleSource(normal,true)){
+                    persian++;
+                    int rank=book.Rank(normal,true);
+                    if(normal.Length>=3&&rank>0&&rank<=3000)common=true;
+                }
+                string alt=Convert(word,true);
+                if(alt=="a"||alt=="I"||alt=="i"||book.LikelyEnglish(alt))english++;
+            }
+        }
+        if(count==0||(!phrase&&count==1))return false;
+        if(count==2&&common)return true;
+        // A whole English sentence can contain accidental short Persian words.
+        if(english>=2&&english>persian&&persian*2<=count&&english*4>=count*3)return false;
+        return persian>0||count>=2;
+    }
+    string CorrectPhrase(string line,MatchCollection words){
+        // Unrecognized spellings in otherwise valid prose are not proof of a layout error.
+        // Use the same high-confidence changes as the review preview, preserving offsets.
+        char[] probe=null;
+        foreach(Match token in words){
+            string value=token.Value;
+            bool literal=Literal(value);
+            if(!literal){
+                if(value.Length<3||value.Length>80||value!=value.ToUpperInvariant()||
+                   value==value.ToLowerInvariant()||KeepToken(value,true))continue;
+                string lower=value.ToLowerInvariant();
+                if(WordBook.Instance.Value.Rank(Convert(lower,false),true)==0)continue;
+                value=lower;
+            }
+            if(probe==null)probe=line.ToCharArray();
+            for(int i=0;i<value.Length;i++)probe[token.Index+i]=literal?' ':value[i];
+        }
+        if(probe==null)return SmartWords.Scan(line,this).Apply();
+        // Only use the probe for detection. Copy unchanged spans from the original.
+        var result=new WordReport(line);
+        result.Changes.AddRange(SmartWords.Scan(new string(probe),this).Changes);
+        return result.Apply();
+    }
+    string ConvertLine(string text,bool currentIsFa,bool capsLock,bool multiline,out bool fromFa){
         var keep=new List<Match>();
         var words=Token.Matches(text);
-        bool latin=false,persian=false;
-        foreach(char c in text){
-            latin|=WordBook.Latin(c);persian|=WordBook.Persian(c);
-            if(latin&&persian)break;
+        bool phrase=multiline||words.Count>1;
+        if(PersianContext(words,phrase)){
+            fromFa=false;
+            return CorrectPhrase(text,words);
         }
         var undecided=new StringBuilder(text.Length);
         for(int i=0;i<words.Count;i++){
             Match token=words[i];
             bool single=(token.Value=="I"||token.Value=="a")&&
                 (EnglishNeighbor(words,i-1)||EnglishNeighbor(words,i+1));
-            if(single||KeepToken(token.Value,words.Count>1,latin&&persian))keep.Add(token);
+            if(single||KeepToken(token.Value,phrase))keep.Add(token);
             else undecided.Append(token.Value).Append(' ');
         }
         string prose=keep.Count==0?text:undecided.ToString().TrimEnd();
@@ -136,6 +242,18 @@ internal sealed class Layout {
             }
             return Convert(part,reverse);
         };
+        if(multiline&&!repair){
+            // A selection may include unrelated headings and table columns. Avoid
+            // flipping an entire row without any recognizable destination word.
+            bool evidence=false;
+            foreach(Match token in Token.Matches(prose)){
+                string candidate=translate(token.Value).Trim(Edges);
+                if(candidate.Length>=2&&candidate.Length<=80&&WordBook.Instance.Value.Rank(candidate,!reverse)>0){
+                    evidence=true;break;
+                }
+            }
+            if(!evidence)return text;
+        }
         if(keep.Count==0)return translate(text);
         var result=new StringBuilder(text.Length);int index=0;
         foreach(Match token in keep){

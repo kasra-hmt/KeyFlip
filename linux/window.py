@@ -124,6 +124,11 @@ def mapping(keyboard, args):
     return Layout(winkeys or args.winkeys), fa or args.from_fa
 
 
+def caps_lock():
+    keymap = Gdk.Keymap.get_for_display(Gdk.Display.get_default())
+    return bool(keymap and keymap.get_caps_lock_state())
+
+
 def action(smart, keyboard, args):
     try:
         focus = keyboard.focus() if keyboard else None
@@ -136,7 +141,7 @@ def action(smart, keyboard, args):
             if result is not None:
                 draft.replace(result, after_review=True)
         else:
-            result, target = layout.flip(draft.part, fa)
+            result, target = layout.flip(draft.part, fa, caps_lock())
             fallback = None
             if keyboard:
                 from x11paste import Paste
@@ -319,7 +324,7 @@ class App(Gtk.Application):
             if smart:
                 result = review(full[a:b], layout, self.window)
             else:
-                result, target = layout.flip(full[a:b], fa)
+                result, target = layout.flip(full[a:b], fa, caps_lock())
             if result is not None and result != full[a:b]:
                 buf.set_text(full[:a] + result + full[b:])
                 buf.place_cursor(buf.get_iter_at_offset(a + len(result) if selected else idx))

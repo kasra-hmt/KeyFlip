@@ -82,6 +82,7 @@ def focus_change():
             window.map()
         assert not tracker.grab(calls.append)
         code = server.keysym_to_keycode(XK.XK_F10)
+        assert (code, X.ShiftMask) not in tracker.bindings
         for change in (True, False):
             windows[0].set_input_focus(X.RevertToParent, X.CurrentTime)
             for event in (X.KeyPress, X.KeyRelease):
@@ -117,11 +118,37 @@ def tests(program):
             assert keyboard.group() == 1
             key("s")
             assert capture().part == "سلام خوب هستیس"
+        with field("draft", value="اثممخ صخقمی"):
+            assert wait(capture).text == "اثممخ صخقمی"
             key("F10")
             wait(lambda: keyboard.group() == 0)
             key("s")
-            assert capture().text == "اول\nsghl o,f isjdss\nlast\nاثممخ"
+            assert capture().text == "hello worlds"
             print("PASS line, XKB group changes, physical S in both directions")
+        for source, expected in (
+            ("برو برام اطلاعتشو رو درار و دخفثس رو هم پیدا کن", "برو برام اطلاعتشو رو درار و notes رو هم پیدا کن"),
+            ("sghl systemctl status o,f", "سلام systemctl status خوب"),
+        ):
+            with field("draft", value=source):
+                assert wait(capture).text == source
+                key("F10")
+                wait(lambda: capture().text == expected)
+                assert keyboard.group() == 1
+                key("F10")
+                assert capture().text == expected
+                assert keyboard.switch("us")
+        print("PASS mixed Persian and commands, repeated F10 unchanged")
+        with field("draft", value="SGHL hF"):
+            assert wait(capture).text == "SGHL hF"
+            key("Caps_Lock")
+            try:
+                key("F10")
+                wait(lambda: capture().text == "سلام آب")
+                assert keyboard.root.query_pointer().mask & X.LockMask
+            finally:
+                key("Caps_Lock")
+            assert keyboard.switch("us")
+            print("PASS Caps Lock and intentional Shift")
         with field("entry"):
             assert wait(capture).part == "sghl"
             key("F10")
@@ -186,6 +213,22 @@ def tests(program):
     from gi.repository import Gdk, Gtk
     from unittest.mock import patch
     from x11paste import Paste
+    code = server.keysym_to_keycode(XK.XK_F10)
+    paste = Paste(keyboard)
+    xtest.fake_input(server, X.KeyPress, code)
+    server.sync()
+    try:
+        assert paste.pressed()
+        try:
+            paste.chord("Shift_L", "End")
+        except Unavailable:
+            pass
+        else:
+            raise AssertionError("Shift+End while F10 held")
+    finally:
+        xtest.fake_input(server, X.KeyRelease, code)
+        server.sync()
+    print("PASS no synthetic Shift while F10 held")
     board = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
     board.set_text("keep this", -1)
     Gdk.Display.get_default().sync()
