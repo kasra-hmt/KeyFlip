@@ -32,7 +32,7 @@ echo "Checking universal application and ad hoc signature"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --strict --verbose=2 "$app"
 "$exe" --self-check
-zipfile="$PWD/dist/KeyFlip-macOS-1.4.7.zip"
+zipfile="$PWD/dist/KeyFlip-macOS-1.4.9.zip"
 ditto -c -k --norsrc --keepParent "$app" "$zipfile"
 ditto -x -k "$zipfile" "$work/unpacked"
 echo "Verifying the extracted application"

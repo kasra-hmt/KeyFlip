@@ -54,6 +54,51 @@ func coreTests(data: URL, fixture: URL) throws {
               == NSRange(location: 2, length: 1), "Unicode line breaks")
 
     let reviewer = try Reviewer(data: data)
+    func direct(_ text: String, _ expected: String, _ label: String,
+                caps: Bool = false, map: FlipLayout = FlipLayout()) throws {
+        let output = reviewer.direct(text, layout: map, activePersian: true, capsLock: caps).0
+        try check(output.utf16.elementsEqual(expected.utf16), label + " got " + String(output.prefix(100)))
+    }
+    let typo = "برو برام اطلاعتشو رو درار و دخفثس رو هم پیدا کن"
+    let fixed = typo.replacingOccurrences(of: "دخفثس", with: "notes")
+    try direct(typo, fixed, "correct only the English word in Persian prose")
+    try direct(fixed, fixed, "second press preserves the result and unknown spellings")
+    try direct("سلام دخفثس، خوبی؟", "سلام notes، خوبی؟", "attached punctuation")
+    try direct("سلام،دخفثس،خوبی؟", "سلام،notes،خوبی؟", "no spaces around punctuation")
+    try direct("و دخفثس", "و notes", "one-letter Persian anchor")
+    try direct("اطلاعتشو درار دخفثس", "اطلاعتشو درار notes", "unlisted Persian spellings")
+    try direct("فایل دخفثس‌ رو پیدا کن", "فایل notes‌ رو پیدا کن", "preserve trailing ZWNJ")
+    try direct("فایل اثممخ و دخفثس رو پیدا کن", "فایل hello و notes رو پیدا کن", "two repairs")
+    try direct("سلام دنیا", "سلام دنیا", "already correct Persian sentence")
+    try direct("اثممخ صخقمی", "hello world", "wrong layout across a whole line")
+    try direct("فاهس هس ش فثسف", "this is a test", "short collision in English sentence")
+    try direct("صاشف هس فاهس", "what is this", "another short collision")
+    try direct("دخفثس", "notes", "single selection")
+    try direct("sghl systemctl status o,f isjd", "سلام systemctl status خوب هستی", "mixed command")
+    try direct("ms ]vh lk systemctl status ldckl kldhvi ][,vd ]; ;kl",
+               "پس چرا من systemctl status میزنم نمیاره چجوری چک کنم", "short words with punctuation")
+    try direct(#"\s ]vh lk systemctl status ldckl kldhvi ][,vd ]; ;kl"#,
+               "پس چرا من systemctl status میزنم نمیاره چجوری چک کنم", "custom Persian keyboard", map: alternate)
+    try direct("sghl sudo journalctl -u nginx.service --no-pager o,f",
+               "سلام sudo journalctl -u nginx.service --no-pager خوب", "flags and service names")
+    try direct("SGHL systemctl status", "سلام systemctl status", "Caps Lock off after typing")
+    try direct("سلام O,F ISJD و API", "سلام خوب هستی و API", "Caps Lock in Persian", caps: true)
+    try direct("systemctl status اثممخ", "systemctl status hello", "ignore commands for direction")
+    try direct("sghl I need a new backup nkdh", "سلام I need a new backup دنیا", "English in prose")
+    try direct("SGHL hF", "سلام آب", "Caps Lock with intentional shift", caps: true)
+    try direct("sghl /opt/sghl https://example.org/a nkdh", "سلام /opt/sghl https://example.org/a دنیا", "paths")
+    try direct("sghl \"C:\\Program Files\\Foo\\bar.exe\" 192.0.2.1:8080", "سلام \"C:\\Program Files\\Foo\\bar.exe\" 192.0.2.1:8080", "quoted paths and IP")
+    try direct("```txt\nsghl دخفثس\n```\nسلام دخفثس", "```txt\nsghl دخفثس\n```\nسلام notes", "code fences")
+    try direct("🙂\t" + typo + "\r\nاثممخ صخقمی\u{2028}sghl",
+               "🙂\t" + fixed + "\r\nhello world\u{2028}سلام", "line-local directions and separators")
+    try direct(String(repeating: typo + "\n", count: 60), String(repeating: fixed + "\n", count: 60), "60 lines")
+    try direct("👩‍💻 " + fixed, "👩‍💻 " + fixed, "emoji sequence intact")
+    try direct(layout.flip(typo).0, fixed, "recover incorrectly flipped phrase")
+    let mixed = reviewer.scan(typo, layout: layout)
+    try check(Reviewer.apply(typo, mixed) == fixed, "smart mode preserves the same surrounding text")
+    try check(reviewer.direct(typo, layout: layout).1, "Persian sentence keeps Persian input")
+    try check(!reviewer.direct("اثممخ صخقمی", layout: layout).1, "English destination for English sentence")
+    print("PASS mixed Persian and English, Caps Lock, protected commands and repeated F10")
     let html = try String(contentsOf: fixture, encoding: .utf8)
     let prefix = "const source="
     guard let line = html.split(whereSeparator: { $0.isNewline }).first(where: { $0.hasPrefix(prefix) }),

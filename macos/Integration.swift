@@ -11,7 +11,7 @@ func runFixture() {
     panel.title = "KeyFlip integration fixture"
     let (scroll, box) = textPane(280, editable: true)
     panel.contentView = scroll
-    box.string = "first\nsghl o,f isjd\nlast"
+    box.string = "first\nsghl o,f isjd\nاثممخ\nمتن دخفثس رو پیدا کن\nlast"
     box.setSelectedRange(NSRange(location: 12, length: 0))
     panel.center()
     DispatchQueue.main.async {
@@ -77,7 +77,7 @@ private func pumpHotKey(_ field: FrontEditor) throws {
     guard events == [1], eventPID == field.pid, field.focused else { throw EditProblem.moved }
 }
 
-private func externalEditing() throws {
+private func externalEditing(_ reviewer: Reviewer) throws {
     guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true",
           AXIsProcessTrusted() else { print("SKIP external editor without hosted AX trust"); return }
     NSApp.finishLaunching()
@@ -88,31 +88,44 @@ private func externalEditing() throws {
     defer { if child.isRunning { child.terminate() } }
     let pid = child.processIdentifier
     print("Checking focused external text field")
-    guard waitFor({ (try? FrontEditor(pid: pid).state().0) == "first\nsghl o,f isjd\nlast" })
+    let middle = "متن دخفثس رو پیدا کن"
+    guard waitFor({ (try? FrontEditor(pid: pid).state().0) == "first\nsghl o,f isjd\nاثممخ\n\(middle)\nlast" })
         else { throw EditProblem.field }
     let editor = try FrontEditor(pid: pid)
     guard editor.select(NSRange(location: 13, length: 0)) else { throw EditProblem.failed }
     defer { KFRestoreTestSources() }
     let prepared = KFTestInputSources()
     print("Temporary Persian and English sources available: \(prepared)")
-    for toPersian in [true, false] {
+    let first = "first\nسلام خوب هستی\n"
+    for (index, toPersian) in [true, false, true].enumerated() {
+        if index > 0 {
+            let old = try editor.state().0 as NSString
+            let range = old.range(of: index == 1 ? "اثممخ" : middle)
+            guard range.location != NSNotFound, editor.select(range) else { throw EditProblem.failed }
+        }
         try pumpHotKey(editor)
         let draft = try Draft(editor, smart: false)
         print("F10 reached registered handler for expected process, selected length \(draft.selection.length)")
         let map = FlipLayout(overrides: KFKeyboardMapping())
         do {
-            try convertActive(draft, layout: map)
+            try convertActive(draft, layout: map, reviewer: reviewer)
         } catch EditProblem.language where !prepared {
             print("SKIP input source not available on host")
         }
-        let expected = toPersian ? "first\nسلام خوب هستی\nlast" : "first\nsghl o,f isjd\nlast"
+        let expected = first + (index == 0 ? "اثممخ" : "hello") + "\n" +
+            (index == 2 ? "متن notes رو پیدا کن" : middle) + "\nlast"
         guard try editor.state().0 == expected else { throw EditProblem.verify }
         print("PASS external edit and preserved adjacent lines")
         if prepared {
             guard waitFor({ KFPersianActive() == toPersian }) else { throw EditProblem.language }
             print("PASS input source Persian=\(toPersian)")
+            if index == 2 {
+                print("PASS mixed Persian F10 selected only the fixture sentence and kept the Persian input source")
+                continue
+            }
             try sendKey(1, to: editor)
-            let typed = toPersian ? "first\nسلام خوب هستیس\nlast" : "first\nsghl o,f isjds\nlast"
+            let typed = expected.replacingOccurrences(of: toPersian ? "هستی" : "hello",
+                                                       with: toPersian ? "هستیس" : "hellos")
             guard waitFor({ (try? editor.state().0) == typed }) else {
                 print("Unexpected fixture after S: \(try editor.state())")
                 throw EditProblem.verify
@@ -120,10 +133,6 @@ private func externalEditing() throws {
             print("PASS keyboard switched and physical S typed in \(toPersian ? "Persian" : "English")")
             try sendKey(51, to: editor)
             guard waitFor({ (try? editor.state().0) == expected }) else { throw EditProblem.verify }
-        }
-        if toPersian {
-            guard editor.select(NSRange(location: 6, length: "سلام خوب هستی".utf16.count))
-                else { throw EditProblem.failed }
         }
     }
     print("PASS cross-process F10, real selection, real line, both directions, adjacent text preserved")
@@ -196,5 +205,5 @@ func integration() throws {
     precondition(events == [1,2,3])
     print("PASS Carbon F10 registration and dispatch of three hotkey events")
     print("Accessibility trust on this runner: \(AXIsProcessTrusted())")
-    try externalEditing()
+    try externalEditing(words)
 }

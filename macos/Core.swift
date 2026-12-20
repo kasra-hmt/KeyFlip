@@ -139,6 +139,14 @@ final class Reviewer {
     private let chunks: NSRegularExpression
     private let protected: NSRegularExpression
     private let tokens: NSRegularExpression
+    private static let tools = Set("""
+    sudo systemctl journalctl systemd service restart reload enable disable status
+    apt apt-get dpkg dnf yum pacman snap rpm bash zsh ssh sshd scp sftp curl wget
+    git nginx apache2 httpd ufw iptables nft netstat ip ping dig nslookup traceroute
+    ls cd pwd chmod chown grep awk sed cat tail head mkdir touch find ps top htop
+    docker podman compose kubectl helm ansible terraform npm pip python3 node
+    mysql mariadb postgres postgresql redis openssl powershell winget cmd
+    """.split(whereSeparator: { $0.isWhitespace }).map { String($0) })
     private let names = """
     Python JavaScript TypeScript ChatGPT OpenAI GitHub GitLab Windows PowerPoint Excel
     Word Chrome Firefox Outlook Microsoft Linux Android Telegram WhatsApp YouTube Photoshop
@@ -151,9 +159,9 @@ final class Reviewer {
         // The only capture is a plain token. Skip fenced and inline code,
         // keeping all offsets in the original document.
         chunks = try NSRegularExpression(
-            pattern: #"```[\s\S]*?(?:```|\z)|~~~[\s\S]*?(?:~~~|\z)|`[^`\r\n]*(?:`|(?=[\r\n])|\z)|([^\s`~]+)"#)
+            pattern: #"```[\s\S]*?(?:```|\z)|~~~[\s\S]*?(?:~~~|\z)|`[^`\r\n]*(?:`|(?=[\r\n])|\z)|"(?:[a-zA-Z]:[\\/]|/|~/|\\\\)[^"\r\n]*"|([^\s`~]+)"#)
         protected = try NSRegularExpression(
-            pattern: #"(?:https?|ftp)://|www\.|[@#_/\d]|[a-z]:\\|(?:[a-z0-9-]+\.)+[a-z]{2,}"#,
+            pattern: #"(?:https?|ftp)://|www\.|[@#_/\d]|[a-z]:\\|^\\\\|^--?[a-z]|(?:[a-z0-9-]+\.)+[a-z]{2,}"#,
             options: [.caseInsensitive])
         tokens = try NSRegularExpression(
             pattern: #"[a-zA-Z;,.'\[\]\\]+|[\u0620-\u063f\u0641-\u065f\u0670-\u06d3\u200c]+"#)
@@ -194,6 +202,7 @@ final class Reviewer {
         for word in extra.split(whereSeparator: { $0.isWhitespace }) {
             ranks[normal(String(word), fa: fa)] = 1
         }
+        if !fa { for tool in Self.tools { ranks[tool] = 1 } }
         return ranks
     }
 
@@ -222,6 +231,124 @@ final class Reviewer {
         return false
     }
 
+    private static let edges = CharacterSet(charactersIn: ".,;:!?(){}[]<>\"'«»،؛؟")
+
+    private func command(_ word: String) -> Bool {
+        let lower = word.lowercased()
+        return Self.tools.contains(lower) ||
+            (lower.hasSuffix("ctl") && lower.count > 3 && lower.unicodeScalars.allSatisfy(latinLetter))
+    }
+
+    private func englishWord(_ word: String) -> Bool {
+        if command(word) { return true }
+        if word.count == 2 { return (english[word.lowercased()] ?? Int.max) <= 3000 }
+        return word.count > 2 && known(word, fa: false)
+    }
+
+    /// Direct F10. Only map a whole line when it is safe to infer a single direction.
+    /// Edits use original UTF-16 ranges, leaving spaces, code and separators untouched.
+    func direct(_ text: String, layout: FlipLayout, activePersian: Bool = false,
+                capsLock: Bool = false) -> (String, Bool) {
+        let source = text as NSString
+        let all = NSRange(location: 0, length: source.length)
+        var changes = [Suggestion]()
+        var target = activePersian
+        var line = [(range: NSRange, raw: String)]()
+        var last = 0
+        let multiline = text.contains(where: { $0.isNewline })
+
+        func finishLine() {
+            guard !line.isEmpty else { return }
+            defer { line.removeAll(keepingCapacity: true) }
+            let phrase = multiline || line.count > 1
+            var persianWords = 0
+            var knownPersian = false
+            var pending = [(range: NSRange, raw: String)]()
+            for (range, raw) in line {
+                let local = NSRange(location: 0, length: range.length)
+                guard range.length <= 160, protected.firstMatch(in: raw, range: local) == nil else { continue }
+                let word = raw.trimmingCharacters(in: Self.edges)
+                if command(word) { continue }
+                for token in tokens.matches(in: raw, range: local) {
+                    let part = (raw as NSString).substring(with: token.range)
+                    if part.unicodeScalars.contains(where: persianLetter) {
+                        persianWords += 1
+                        if known(part, fa: true) { knownPersian = true }
+                    }
+                }
+                if phrase && (englishWord(word) || raw == "I" || raw == "a") { continue }
+                pending.append((range, raw))
+            }
+            guard !pending.isEmpty else { return }
+            let prose = pending.map { $0.raw }.joined(separator: " ")
+            let upper = prose.utf8.filter { (65...90).contains($0) }.count
+            let lower = prose.utf8.filter { (97...122).contains($0) }.count
+            let fold = (upper >= 3 && lower == 0) || (capsLock && upper > 2 * lower)
+            // Two reliable English readings can resolve short collisions such as هس (is).
+            var clearEnglish = 0
+            let englishRun = persianWords >= 2 && pending.allSatisfy { token in
+                let part = token.raw.trimmingCharacters(in: Self.edges)
+                guard part.unicodeScalars.allSatisfy(persianLetter) else { return false }
+                let other = layout.convert(part, fromPersian: true)
+                if part.count >= 3 && !known(part, fa: true) && englishWord(other) { clearEnglish += 1 }
+                return other == "i" || other == "a" || englishWord(other)
+            } && clearEnglish >= 2
+            let inSentence = !englishRun && (persianWords > 1 || (phrase && knownPersian))
+            if inSentence {
+                // Scan only editable fragments. Map findings back through each token
+                // rather than changing the spelling of unrecognized Persian words.
+                var probe = ""
+                var origin = [(Int, Int)]()
+                var cursor = 0
+                for (range, raw) in pending {
+                    origin.append((cursor, range.location))
+                    let folded = raw.lowercased()
+                    let caps = raw.utf8.allSatisfy { $0 < 128 } && raw == raw.uppercased()
+                    probe += (caps && persian[layout.convert(folded, fromPersian: false)] != nil) ? folded : raw
+                    probe += " "
+                    cursor += range.length + 1
+                }
+                var index = 0, edits = 0
+                for item in scan(probe, layout: layout) where item.checked {
+                    while index + 1 < origin.count && origin[index + 1].0 <= item.range.location { index += 1 }
+                    let range = NSRange(location: item.range.location - origin[index].0 + origin[index].1,
+                                        length: item.range.length)
+                    changes.append(Suggestion(range: range, original: source.substring(with: range),
+                                              replacement: item.replacement, line: 1, checked: true))
+                    edits += 1
+                }
+                if edits > 0 { target = knownPersian || edits < persianWords }
+                return
+            }
+            let toPersian = layout.flip(prose, activePersian: activePersian).1
+            for (range, raw) in pending {
+                var keys = raw
+                if toPersian && fold {
+                    keys = raw.unicodeScalars.map { scalar -> String in
+                        let s = String(scalar)
+                        guard latinLetter(scalar) else { return s }
+                        return s == s.uppercased() ? s.lowercased() : s.uppercased()
+                    }.joined()
+                }
+                let value = layout.convert(keys, fromPersian: !toPersian)
+                if value.utf16.elementsEqual(raw.utf16) { continue }
+                target = toPersian
+                changes.append(Suggestion(range: range, original: raw, replacement: value, line: 1, checked: true))
+            }
+        }
+        for chunk in chunks.matches(in: text, range: all) {
+            let range = chunk.range(at: 1)
+            guard range.location != NSNotFound else { continue }
+            if !line.isEmpty && (last..<range.location).contains(where: { lineBreak(source.character(at: $0)) }) {
+                finishLine()
+            }
+            line.append((range, source.substring(with: range)))
+            last = NSMaxRange(range)
+        }
+        finishLine()
+        return (Self.apply(text, changes) ?? text, target)
+    }
+
     private struct Match {
         var item: Suggestion
         let rank: Int
@@ -234,8 +361,8 @@ final class Reviewer {
         let left = String(raw.drop(while: { edge.contains($0) }))
         let right = String(raw.reversed().drop(while: { edge.contains($0) }).reversed())
         let core = raw.trimmingCharacters(in: CharacterSet(charactersIn: edge))
-        guard !core.isEmpty, !known(core, fa: fa) else { return nil }
-        if !fa && (core == core.uppercased() || core.dropFirst().contains(where: { $0.isUppercase })) {
+        if fa ? known(core, fa: true) : englishWord(core) { return nil }
+        if !fa && !core.isEmpty && (core == core.uppercased() || core.dropFirst().contains(where: { $0.isUppercase })) {
             return nil
         }
         var best: Match?
@@ -288,8 +415,10 @@ final class Reviewer {
                 continue
             }
             for token in tokens.matches(in: word, range: local) where token.range.length <= 64 {
-                let start = range.location + token.range.location
-                let raw = (word as NSString).substring(with: token.range)
+                let tokenText = (word as NSString).substring(with: token.range)
+                let raw = tokenText.trimmingCharacters(in: CharacterSet(charactersIn: "\u{200c}"))
+                guard !raw.isEmpty else { continue }
+                let start = range.location + token.range.location + (tokenText as NSString).range(of: raw, options: .literal).location
                 if let match = candidate(raw, start: start, line: line, layout: layout) {
                     found.append(match)
                 }

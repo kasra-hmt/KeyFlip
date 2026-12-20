@@ -30,6 +30,7 @@ if checking || MacRestart.requested {
         let map = FlipLayout()
         let words = try Reviewer(data: dataDirectory())
         guard map.flip("sghl o,f isjd").0 == "سلام خوب هستی",
+              words.direct("سلام دخفثس رو پیدا کن", layout: map).0 == "سلام notes رو پیدا کن",
               words.scan("sghl", layout: map).first?.replacement == "سلام" else { exit(1) }
         if checking { print("PASS bundled layout and offline dictionaries") }
     } catch { exit(1) }

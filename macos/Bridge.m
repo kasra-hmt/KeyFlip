@@ -18,6 +18,8 @@ static OSStatus onKey(EventHandlerCallRef handlerRef, EventRef event, void *ctx)
                                         NULL, sizeof(value), NULL, &value);
     if (status != noErr || value.signature != signature || !action ||
         value.id < 1 || value.id > 3) return eventNotHandledErr;
+    // Do not start a conversion if Shift is held when Carbon delivers the event.
+    if (NSEvent.modifierFlags & NSEventModifierFlagShift) return eventNotHandledErr;
     pid_t pid = NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
     action((int)value.id, (int)pid);
     return noErr;

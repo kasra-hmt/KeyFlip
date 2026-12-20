@@ -1,8 +1,9 @@
 import Cocoa
 import ApplicationServices
 
-func convertActive(_ draft: Draft, layout: FlipLayout) throws {
-    let (value, fa) = layout.flip(draft.part, activePersian: KFPersianActive())
+func convertActive(_ draft: Draft, layout: FlipLayout, reviewer: Reviewer) throws {
+    let (value, fa) = reviewer.direct(draft.part, layout: layout, activePersian: KFPersianActive(),
+                                      capsLock: NSEvent.modifierFlags.contains(.capsLock))
     if try draft.replace(value), draft.editor.focused, !KFSwitch(fa) { throw EditProblem.language }
 }
 

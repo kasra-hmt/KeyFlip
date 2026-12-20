@@ -255,9 +255,15 @@ final class KeyFlipApp: NSObject, NSApplicationDelegate {
         } catch { showNotice(error.localizedDescription) }
     }
 
+    private func dictionary() throws -> Reviewer {
+        if let reviewer = reviewer { return reviewer }
+        let loaded = try Reviewer(data: dataDirectory())
+        reviewer = loaded
+        return loaded
+    }
+
     private func review(_ source: String, layout: FlipLayout) throws -> String? {
-        if reviewer == nil { reviewer = try Reviewer(data: dataDirectory()) }
-        let suggestions = reviewer!.scan(source, layout: layout)
+        let suggestions = try dictionary().scan(source, layout: layout)
         if suggestions.isEmpty { showNotice("واژه‌ای برای اصلاح پیدا نشد."); return nil }
         guard suggestions.count <= 400 else { throw EditProblem.size }
         NSApp.activate(ignoringOtherApps: true)
@@ -289,7 +295,7 @@ final class KeyFlipApp: NSObject, NSApplicationDelegate {
                 }
                 try draft.replace(result)
             } else {
-                try convertActive(draft, layout: layout)
+                try convertActive(draft, layout: layout, reviewer: dictionary())
             }
         } catch EditProblem.denied {
             access()
@@ -310,7 +316,7 @@ final class KeyFlipApp: NSObject, NSApplicationDelegate {
             label.alignment = .right
             label.frame = NSRect(x: 21, y: 305, width: 510, height: 24)
             panel.contentView!.addSubview(label)
-            for (i, title) in ["کپی نتیجه", "بررسی واژه‌ها", "تبدیل خط یا انتخاب"].enumerated() {
+            for (i, title) in ["کپی نتیجه", "بررسی واژه‌ها", "تبدیل همهٔ کلیدها"].enumerated() {
                 let button = NSButton(title: title, target: self, action: #selector(button(_:)))
                 button.frame = NSRect(x: 16 + i * 175, y: 17, width: 170, height: 34)
                 button.tag = i
@@ -329,10 +335,10 @@ final class KeyFlipApp: NSObject, NSApplicationDelegate {
         if sender.tag == 0, let text = editor?.string {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
-        } else { manual(sender.tag == 1) }
+        } else { manual(sender.tag == 1, literal: sender.tag == 2) }
     }
 
-    private func manual(_ smart: Bool) {
+    private func manual(_ smart: Bool, literal: Bool = false) {
         guard !busy, let view = editor else { return }
         busy = true
         defer { busy = false }
@@ -341,9 +347,11 @@ final class KeyFlipApp: NSObject, NSApplicationDelegate {
             let layout = FlipLayout(overrides: KFKeyboardMapping())
             if smart {
                 if let result = try review(draft.part, layout: layout) { try draft.replace(result) }
-            } else {
+            } else if literal {
                 let (value, fa) = layout.flip(draft.part, activePersian: KFPersianActive())
                 if try draft.replace(value) { _ = KFSwitch(fa) }
+            } else {
+                try convertActive(draft, layout: layout, reviewer: dictionary())
             }
         } catch { showNotice(error.localizedDescription) }
     }
