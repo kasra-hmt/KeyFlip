@@ -159,7 +159,7 @@ final class Reviewer {
         // The only capture is a plain token. Skip fenced and inline code,
         // keeping all offsets in the original document.
         chunks = try NSRegularExpression(
-            pattern: #"```[\s\S]*?(?:```|\z)|~~~[\s\S]*?(?:~~~|\z)|`[^`\r\n]*(?:`|(?=[\r\n])|\z)|"(?:[a-zA-Z]:[\\/]|/|~/|\\\\)[^"\r\n]*"|([^\s`~]+)"#)
+            pattern: #"```[\s\S]*?(?:```|\z)|~~~[\s\S]*?(?:~~~|\z)|`[^`\r\n]*(?:`|(?=[\r\n])|\z)|"(?:[a-zA-Z]:[\\/]|/|~/|\\\\)[^"\r\n]*"|'(?:[a-zA-Z]:[\\/]|/|~/|\\\\)[^'\r\n]*'|([^\s`~]+)"#)
         protected = try NSRegularExpression(
             pattern: #"(?:https?|ftp)://|www\.|[@#_/\d]|[a-z]:\\|^\\\\|^--?[a-z]|(?:[a-z0-9-]+\.)+[a-z]{2,}"#,
             options: [.caseInsensitive])
@@ -262,7 +262,7 @@ final class Reviewer {
             defer { line.removeAll(keepingCapacity: true) }
             let phrase = multiline || line.count > 1
             var persianWords = 0
-            var knownPersian = false
+            var knownPersian = 0, englishReadings = 0
             var pending = [(range: NSRange, raw: String)]()
             for (range, raw) in line {
                 let local = NSRange(location: 0, length: range.length)
@@ -271,10 +271,13 @@ final class Reviewer {
                 if command(word) { continue }
                 for token in tokens.matches(in: raw, range: local) {
                     let part = (raw as NSString).substring(with: token.range)
-                    if part.unicodeScalars.contains(where: persianLetter) {
-                        persianWords += 1
-                        if known(part, fa: true) { knownPersian = true }
-                    }
+                    guard part.unicodeScalars.contains(where: persianLetter) else { continue }
+                    let normalized = Self.normal(part, fa: true)
+                    guard !normalized.isEmpty else { continue }
+                    persianWords += 1
+                    if (normalized.count >= 2 || part == "و") && known(part, fa: true) { knownPersian += 1 }
+                    let other = layout.convert(part, fromPersian: true)
+                    if other == "a" || other == "i" || englishWord(other) { englishReadings += 1 }
                 }
                 if phrase && (englishWord(word) || raw == "I" || raw == "a") { continue }
                 pending.append((range, raw))
@@ -285,15 +288,10 @@ final class Reviewer {
             let lower = prose.utf8.filter { (97...122).contains($0) }.count
             let fold = (upper >= 3 && lower == 0) || (capsLock && upper > 2 * lower)
             // Two reliable English readings can resolve short collisions such as هس (is).
-            var clearEnglish = 0
-            let englishRun = persianWords >= 2 && pending.allSatisfy { token in
-                let part = token.raw.trimmingCharacters(in: Self.edges)
-                guard part.unicodeScalars.allSatisfy(persianLetter) else { return false }
-                let other = layout.convert(part, fromPersian: true)
-                if part.count >= 3 && !known(part, fa: true) && englishWord(other) { clearEnglish += 1 }
-                return other == "i" || other == "a" || englishWord(other)
-            } && clearEnglish >= 2
-            let inSentence = !englishRun && (persianWords > 1 || (phrase && knownPersian))
+            let englishRun = englishReadings >= 2 && englishReadings > knownPersian &&
+                englishReadings * 4 >= persianWords * 3
+            let inSentence = !englishRun && (persianWords > 1 || (phrase && knownPersian > 0) ||
+                                               (multiline && persianWords > 0 && englishReadings == 0))
             if inSentence {
                 // Scan only editable fragments. Map findings back through each token
                 // rather than changing the spelling of unrecognized Persian words.
@@ -317,10 +315,16 @@ final class Reviewer {
                                               replacement: item.replacement, line: 1, checked: true))
                     edits += 1
                 }
-                if edits > 0 { target = knownPersian || edits < persianWords }
+                if edits > 0 { target = knownPersian > 0 || edits < persianWords }
                 return
             }
             let toPersian = layout.flip(prose, activePersian: activePersian).1
+            // A whole draft often includes unrelated server names and inventory headings.
+            if multiline && toPersian && !pending.contains(where: { token in
+                let keys = fold ? token.raw.lowercased() : token.raw
+                let value = layout.convert(keys, fromPersian: false)
+                return value != keys && known(value.trimmingCharacters(in: Self.edges), fa: true)
+            }) { return }
             for (range, raw) in pending {
                 var keys = raw
                 if toPersian && fold {

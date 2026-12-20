@@ -73,6 +73,11 @@ func coreTests(data: URL, fixture: URL) throws {
     try direct("اثممخ صخقمی", "hello world", "wrong layout across a whole line")
     try direct("فاهس هس ش فثسف", "this is a test", "short collision in English sentence")
     try direct("صاشف هس فاهس", "what is this", "another short collision")
+    try direct("ه شپ هد ش اعققغ", "i am in a hurry", "one-letter English collisions")
+    let headings = "VMware vCenter Cluster\nگیت‌هاب:\nسرورهای من\n192.0.2.18\nhost\tip\tos\tnotes\n"
+    try direct(headings + typo, headings + fixed, "preserve unrelated multiline headings")
+    try direct("sghl '/usr/share/keyflip data/sghl' 192.0.2.1",
+               "سلام '/usr/share/keyflip data/sghl' 192.0.2.1", "single-quoted path")
     try direct("دخفثس", "notes", "single selection")
     try direct("sghl systemctl status o,f isjd", "سلام systemctl status خوب هستی", "mixed command")
     try direct("ms ]vh lk systemctl status ldckl kldhvi ][,vd ]; ;kl",
