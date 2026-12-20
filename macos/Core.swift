@@ -145,7 +145,7 @@ final class Reviewer {
     git nginx apache2 httpd ufw iptables nft netstat ip ping dig nslookup traceroute
     ls cd pwd chmod chown grep awk sed cat tail head mkdir touch find ps top htop
     docker podman compose kubectl helm ansible terraform npm pip python3 node
-    mysql mariadb postgres postgresql redis openssl powershell winget cmd
+    mysql mariadb postgres postgresql redis openssl powershell winget cmd os cidr vmware vcenter
     """.split(whereSeparator: { $0.isWhitespace }).map { String($0) })
     private let names = """
     Python JavaScript TypeScript ChatGPT OpenAI GitHub GitLab Windows PowerPoint Excel
@@ -263,6 +263,7 @@ final class Reviewer {
             let phrase = multiline || line.count > 1
             var persianWords = 0
             var knownPersian = 0, englishReadings = 0
+            var commonPersian = false
             var pending = [(range: NSRange, raw: String)]()
             for (range, raw) in line {
                 let local = NSRange(location: 0, length: range.length)
@@ -276,6 +277,7 @@ final class Reviewer {
                     guard !normalized.isEmpty else { continue }
                     persianWords += 1
                     if (normalized.count >= 2 || part == "و") && known(part, fa: true) { knownPersian += 1 }
+                    if normalized.count >= 3 && (persian[normalized] ?? Int.max) <= 3000 { commonPersian = true }
                     let other = layout.convert(part, fromPersian: true)
                     if other == "a" || other == "i" || englishWord(other) { englishReadings += 1 }
                 }
@@ -288,8 +290,11 @@ final class Reviewer {
             let lower = prose.utf8.filter { (97...122).contains($0) }.count
             let fold = (upper >= 3 && lower == 0) || (capsLock && upper > 2 * lower)
             // Two reliable English readings can resolve short collisions such as هس (is).
-            let englishRun = englishReadings >= 2 && englishReadings > knownPersian &&
-                englishReadings * 4 >= persianWords * 3
+            // In a two-word request preserve a common Persian word even when it also
+            // maps to English (e.g. بعد would become "fun").
+            let englishRun = !(persianWords == 2 && commonPersian) &&
+                englishReadings >= 2 && englishReadings > knownPersian &&
+                knownPersian * 2 <= persianWords && englishReadings * 4 >= persianWords * 3
             let inSentence = !englishRun && (persianWords > 1 || (phrase && knownPersian > 0) ||
                                                (multiline && persianWords > 0 && englishReadings == 0))
             if inSentence {
