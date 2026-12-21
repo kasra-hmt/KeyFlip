@@ -59,6 +59,17 @@ func coreTests(data: URL, fixture: URL) throws {
         let output = reviewer.direct(text, layout: map, activePersian: true, capsLock: caps).0
         try check(output.utf16.elementsEqual(expected.utf16), label + " got " + String(output.prefix(100)))
     }
+    let samples = try String(contentsOf: fixture.deletingLastPathComponent().appendingPathComponent("automatic.tsv"), encoding: .utf8)
+    let pairs = samples.split(whereSeparator: { $0.isNewline })
+    try check(!pairs.isEmpty, "shared automatic examples")
+    for row in pairs {
+        let values = row.components(separatedBy: "\t")
+        try check(values.count == 2, "input and expected output")
+        try direct(values[0], values[1], "shared automatic example \(values[0])")
+        try direct(values[1], values[1], "preserve second press \(values[1])")
+    }
+    try direct("سلام؟", "سلام؟", "Persian word with punctuation")
+    try direct("I've just arrived.", "I've just arrived.", "contraction")
     let typo = "برو برام اطلاعتشو رو درار و دخفثس رو هم پیدا کن"
     let fixed = typo.replacingOccurrences(of: "دخفثس", with: "notes")
     try direct(typo, fixed, "correct only the English word in Persian prose")

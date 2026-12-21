@@ -23,15 +23,22 @@ enum UpdateProblem: LocalizedError {
 enum MacRestart {
     static var requested: Bool { CommandLine.arguments.dropFirst().first == "--keyflip-restart" }
 
+    // 1.4.x launchers expect bit 0 for F10 and bits 1–2 for the two retired
+    // review commands. Their automatic replacement must actually be usable.
+    static func readiness(_ mask: Int32, legacy: Bool) -> Int32 {
+        legacy ? ((mask & 1) | (mask & 3 != 0 ? 6 : 0)) : (mask & 3)
+    }
+
     static func reportReady(_ mask: Int32) {
-        var byte = UInt8(0x40 | (mask & 7))
+        let legacy = !CommandLine.arguments.contains("--two-shortcuts")
+        var byte = UInt8(0x40 | readiness(mask, legacy: legacy))
         if Darwin.write(STDOUT_FILENO, &byte, 1) != 1 { exit(1) }
     }
 
-    static func launch(_ executable: URL, preserving oldMask: Int32) -> Process? {
+    static func launch(_ executable: URL, preserving oldMask: Int32, legacy: Bool = false) -> Process? {
         let next = Process()
         next.executableURL = executable
-        next.arguments = ["--keyflip-restart"]
+        next.arguments = legacy ? ["--keyflip-restart"] : ["--keyflip-restart", "--two-shortcuts"]
         let channel = Pipe()
         next.standardOutput = channel
         next.standardInput = FileHandle.nullDevice

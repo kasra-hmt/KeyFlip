@@ -11,16 +11,16 @@ enum EditProblem: LocalizedError {
     case field, moved, protected, empty, size, denied, failed, verify, language, clipboard
     var errorDescription: String? {
         switch self {
-        case .field: return "این کادر دسترسی به متن نمی‌دهد. از تبدیل دستی در منوی KeyFlip استفاده کن."
+        case .field: return "این کادر دسترسی به متن نمی‌دهد."
         case .moved: return "کادر، متن یا انتخاب عوض شده است. دوباره امتحان کن."
         case .protected: return "تبدیل داخل فیلد رمز یا ترمینال غیرفعال است."
         case .empty: return "خط جاری یا متن انتخاب‌شده خالی است."
-        case .size: return "متن بزرگ یا قالب‌دار است. از پنجرهٔ تبدیل دستی استفاده کن."
+        case .size: return "متن بزرگ یا قالب‌دار است. بخش کوچک‌تری را انتخاب کن."
         case .denied: return "در تنظیمات مک، دسترسی Accessibility را برای KeyFlip فعال کن."
         case .failed: return "برنامه اجازهٔ انتخاب یا تغییر متن را نداد."
         case .verify: return "نتیجهٔ جایگزینی تأیید نشد. متن را پیش از ادامه بررسی کن."
         case .language: return "متن تبدیل شد. برای تغییر زبان، Persian و ABC یا U.S. را در Input Sources فعال کن."
-        case .clipboard: return "برای حفظ کلیپ‌بورد، چسباندن خودکار انجام نشد. از تبدیل دستی استفاده کن."
+        case .clipboard: return "برای حفظ کلیپ‌بورد، چسباندن خودکار انجام نشد."
         }
     }
 }

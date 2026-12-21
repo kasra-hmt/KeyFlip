@@ -8,7 +8,10 @@ bool KFSwapAppBundles(NSString *current, NSString *incoming) {
 }
 
 static EventHandlerRef handler;
-static EventHotKeyRef keys[3];
+static EventHotKeyRef keys[2];
+static bool held[2];
+
+bool KFShortcutHeld(void) { return held[0] || held[1]; }
 static KFFunction action;
 static const OSType signature = 0x4B466C70; // KFlp
 
@@ -17,7 +20,15 @@ static OSStatus onKey(EventHandlerCallRef handlerRef, EventRef event, void *ctx)
     OSStatus status = GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID,
                                         NULL, sizeof(value), NULL, &value);
     if (status != noErr || value.signature != signature || !action ||
-        value.id < 1 || value.id > 3) return eventNotHandledErr;
+        value.id < 1 || value.id > 2 || !keys[value.id - 1]) return eventNotHandledErr;
+    int index = value.id - 1;
+    if (GetEventKind(event) == kEventHotKeyReleased) {
+        held[index] = false;
+        return noErr;
+    }
+    if (held[index]) return noErr;
+    held[index] = true;
+    if (index == 1 && NSWorkspace.sharedWorkspace.isVoiceOverEnabled) return eventNotHandledErr;
     // Do not start a conversion if Shift is held when Carbon delivers the event.
     if (NSEvent.modifierFlags & NSEventModifierFlagShift) return eventNotHandledErr;
     pid_t pid = NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
@@ -26,7 +37,8 @@ static OSStatus onKey(EventHandlerCallRef handlerRef, EventRef event, void *ctx)
 }
 
 void KFRemove(void) {
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 2; i++) {
+        held[i] = false;
         if (keys[i]) UnregisterEventHotKey(keys[i]);
         keys[i] = NULL;
     }
@@ -36,14 +48,22 @@ void KFRemove(void) {
 }
 
 int KFInstall(KFFunction callback) {
-    KFRemove();
-    EventTypeSpec events = { kEventClassKeyboard, kEventHotKeyPressed };
-    if (InstallApplicationEventHandler(&onKey, 1, &events, NULL, &handler) != noErr) return 0;
+    EventTypeSpec events[] = {{ kEventClassKeyboard, kEventHotKeyPressed },
+                              { kEventClassKeyboard, kEventHotKeyReleased }};
+    if (!handler && InstallApplicationEventHandler(&onKey, 2, events, NULL, &handler) != noErr) return 0;
     action = callback;
-    const UInt32 codes[] = {kVK_F10, kVK_F10, kVK_Space};
-    const UInt32 mods[] = {0, controlKey, controlKey | optionKey};
+    const UInt32 codes[] = {kVK_F10, kVK_ANSI_K};
+    const UInt32 mods[] = {0, controlKey | optionKey};
     int mask = 0;
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 2; i++) {
+        // Control+Option+K belongs to Keyboard Help while VoiceOver is active.
+        if (i == 1 && NSWorkspace.sharedWorkspace.isVoiceOverEnabled) {
+            if (keys[i]) UnregisterEventHotKey(keys[i]);
+            keys[i] = NULL;
+            held[i] = false;
+            continue;
+        }
+        if (keys[i]) { mask |= 1 << i; continue; }
         EventHotKeyID idKey = {signature, (UInt32)i+1};
         if (RegisterEventHotKey(codes[i], mods[i], idKey, GetApplicationEventTarget(), 0, &keys[i]) == noErr)
             mask |= 1 << i;
@@ -52,10 +72,10 @@ int KFInstall(KFFunction callback) {
 }
 
 #ifdef KEYFLIP_TESTS
-bool KFTestEvent(int command) {
+bool KFTestEvent(int command, bool pressed) {
     EventRef event = NULL;
     EventHotKeyID value = {signature, (UInt32)command};
-    if (CreateEvent(NULL, kEventClassKeyboard, kEventHotKeyPressed, GetCurrentEventTime(),
+    if (CreateEvent(NULL, kEventClassKeyboard, pressed ? kEventHotKeyPressed : kEventHotKeyReleased, GetCurrentEventTime(),
                     kEventAttributeNone, &event) != noErr) return false;
     OSStatus status = SetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID,
                                         sizeof(value), &value);

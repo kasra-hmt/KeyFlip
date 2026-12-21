@@ -56,6 +56,11 @@ func updateTests(archive: URL) throws {
     let fixture = URL(fileURLWithPath: CommandLine.arguments[0])
     try expect(MacRestart.launch(fixture, preserving: 3) != nil, "ready child must confirm shortcuts")
     try expect(MacRestart.launch(fixture, preserving: 7) == nil, "missing shortcut must stop replacement")
+    try expect(MacRestart.readiness(0, legacy: true) == 0, "no working command must not be acknowledged")
+    try expect(MacRestart.readiness(2, legacy: true) == 6, "missing F10 must trigger legacy rollback")
+    try expect(MacRestart.readiness(1, legacy: true) == 7, "F10 includes automatic review")
+    try expect(MacRestart.readiness(1, legacy: false) == 1, "missing backup reported to modern clients")
+    try expect(MacRestart.launch(fixture, preserving: 7, legacy: true) != nil, "1.4.9 parent readiness")
     print("PASS restart readiness pipe and lost shortcut rejection")
 
     let fm = FileManager.default
@@ -80,7 +85,11 @@ func updateTests(archive: URL) throws {
     var started: Process?
     try stage.replace(version: version) { executable in
         if ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" {
-            started = MacRestart.launch(executable, preserving: 1)
+            guard let previous = MacRestart.launch(executable, preserving: 7, legacy: true) else { return false }
+            previous.terminate()
+            previous.waitUntilExit()
+            print("PASS installed app passed 1.4.9 restart with legacy mask 7")
+            started = MacRestart.launch(executable, preserving: 3)
             return started != nil
         }
         let child = Process()
@@ -94,7 +103,7 @@ func updateTests(archive: URL) throws {
         try expect(child.isRunning, "live replacement should stay open")
         child.terminate()
         child.waitUntilExit()
-        print("PASS signed replacement app launched and confirmed F10 via readiness pipe")
+        print("PASS signed replacement app launched and confirmed F10 and Control+Option+K via readiness pipe")
     }
     try expect(!fm.fileExists(atPath: marker.path), "new bundle at original path")
     let tampered = current.appendingPathComponent("Contents/Resources/data/en.txt")

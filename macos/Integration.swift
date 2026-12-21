@@ -33,30 +33,30 @@ private func waitFor(_ condition: () -> Bool) -> Bool {
     return condition()
 }
 
-private func sendKey(_ key: CGKeyCode, to field: FrontEditor, fn: Bool = false) throws {
+private func sendKey(_ key: CGKeyCode, to field: FrontEditor, fn: Bool = false, backup: Bool = false) throws {
     guard field.focused else { throw EditProblem.moved }
     let source = CGEventSource(stateID: .hidSystemState)
     for down in [true, false] {
         guard let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down)
             else { throw EditProblem.failed }
-        event.flags = fn ? .maskSecondaryFn : []
+        event.flags = backup ? [.maskControl, .maskAlternate] : (fn ? .maskSecondaryFn : [])
         event.post(tap: fn ? .cgSessionEventTap : .cghidEventTap)
         if down { Thread.sleep(forTimeInterval: 0.045) }
     }
 }
 
-private func pumpHotKey(_ field: FrontEditor) throws {
+private func pumpHotKey(_ field: FrontEditor, backup: Bool) throws {
     events.removeAll()
-    for fn in [true, false] {
+    for fn in (backup ? [false] : [true, false]) {
         var sent = false
         let start = Date()
         var failure: Error?
         let timer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { t in
             if !sent {
                 sent = true
-                do { try sendKey(109, to: field, fn: fn) } catch { failure = error }
+                do { try sendKey(backup ? 40 : 109, to: field, fn: fn, backup: backup) } catch { failure = error }
             }
-            if failure != nil || !events.isEmpty || Date().timeIntervalSince(start) > 2 {
+            if failure != nil || (!events.isEmpty && !KFShortcutHeld()) || Date().timeIntervalSince(start) > 2 {
                 t.invalidate()
                 NSApp.stop(nil)
                 if let wake = NSEvent.otherEvent(with: .applicationDefined, location: .zero,
@@ -67,14 +67,14 @@ private func pumpHotKey(_ field: FrontEditor) throws {
         NSApp.run()
         timer.invalidate()
         if let failure = failure { throw failure }
-        print("F10 system events \(events), Fn flag \(fn), recipient match \(eventPID == field.pid)")
+        print("Hotkey system events \(events), Fn flag \(fn), recipient match \(eventPID == field.pid)")
         if !events.isEmpty { break }
     }
     if events.isEmpty {
-        print("FAIL macOS did not deliver the simulated F10. A Carbon-only test is insufficient.")
+        print("FAIL macOS did not deliver the simulated shortcut. A Carbon-only test is insufficient.")
         throw EditProblem.failed
     }
-    guard events == [1], eventPID == field.pid, field.focused else { throw EditProblem.moved }
+    guard events == [backup ? 2 : 1], !KFShortcutHeld(), eventPID == field.pid, field.focused else { throw EditProblem.moved }
 }
 
 private func externalEditing(_ reviewer: Reviewer) throws {
@@ -103,9 +103,9 @@ private func externalEditing(_ reviewer: Reviewer) throws {
             let range = old.range(of: index == 1 ? "اثممخ" : middle)
             guard range.location != NSNotFound, editor.select(range) else { throw EditProblem.failed }
         }
-        try pumpHotKey(editor)
+        try pumpHotKey(editor, backup: index == 1)
         let draft = try Draft(editor, smart: false)
-        print("F10 reached registered handler for expected process, selected length \(draft.selection.length)")
+        print("Shortcut reached registered handler for expected process, selected length \(draft.selection.length)")
         let map = FlipLayout(overrides: KFKeyboardMapping())
         do {
             try convertActive(draft, layout: map, reviewer: reviewer)
@@ -135,7 +135,11 @@ private func externalEditing(_ reviewer: Reviewer) throws {
             guard waitFor({ (try? editor.state().0) == expected }) else { throw EditProblem.verify }
         }
     }
-    print("PASS cross-process F10, real selection, real line, both directions, adjacent text preserved")
+    try pumpHotKey(editor, backup: true)
+    let before = try editor.state().0
+    try convertActive(Draft(editor, smart: false), layout: FlipLayout(overrides: KFKeyboardMapping()), reviewer: reviewer)
+    guard try editor.state().0 == before else { throw EditProblem.verify }
+    print("PASS cross-process F10 and Control+Option+K, real selection, real line, repeated correction, adjacent text preserved")
 }
 
 private final class FakeEditor: Editor {
@@ -180,10 +184,8 @@ func integration() throws {
     precondition(box.string == "🙂 abc hello keep")
     let words = try Reviewer(data: data)
     let value = "sghl 🙂 sghl"
-    let changes = words.scan(value, layout: layout)
-    let dialog = ReviewPanel(value, changes)
-    precondition(dialog.result == "سلام 🙂 سلام")
-    print("PASS real AppKit NSTextView line, selection, adjacent text, emoji and review panel")
+    precondition(words.direct(value, layout: layout).0 == "سلام 🙂 سلام")
+    print("PASS real AppKit NSTextView line, selection, adjacent text, emoji and automatic correction")
     let fake = FakeEditor()
     let stale = try Draft(fake, smart: false)
     fake.value = "other"
@@ -199,11 +201,18 @@ func integration() throws {
     print("PASS stale text, focus change and verified paste fallback model")
     let mask = KFInstall { key, pid in events.append(key); eventPID = pid }
     defer { KFRemove() }
-    print("Carbon registered shortcut mask \(mask) of 7")
-    precondition(mask & 1 == 1)
-    for command in Int32(1)...3 { precondition(KFTestEvent(command)) }
-    precondition(events == [1,2,3])
-    print("PASS Carbon F10 registration and dispatch of three hotkey events")
+    print("Carbon registered shortcut mask \(mask) of 3")
+    precondition(mask == 3)
+    for command in Int32(1)...2 {
+        precondition(KFTestEvent(command, true))
+        precondition(KFShortcutHeld())
+        precondition(KFTestEvent(command, true))
+        precondition(KFTestEvent(command, false))
+        precondition(!KFShortcutHeld())
+    }
+    precondition(events == [1, 2])
+    precondition(!KFTestEvent(3, true))
+    print("PASS Carbon F10 and Control+Option+K registration, release and repeat filtering")
     print("Accessibility trust on this runner: \(AXIsProcessTrusted())")
     try externalEditing(words)
 }

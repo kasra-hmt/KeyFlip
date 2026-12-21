@@ -5,7 +5,8 @@ NS_ASSUME_NONNULL_BEGIN
 typedef void (*KFFunction)(int command, int pid);
 int KFInstall(KFFunction callback);
 void KFRemove(void);
-bool KFTestEvent(int command);
+bool KFShortcutHeld(void);
+bool KFTestEvent(int command, bool pressed);
 bool KFTestInputSources(void);
 void KFRestoreTestSources(void);
 NSDictionary<NSString *, NSString *> *KFKeyboardMapping(void);

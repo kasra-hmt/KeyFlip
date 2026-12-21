@@ -145,7 +145,7 @@ final class Reviewer {
     git nginx apache2 httpd ufw iptables nft netstat ip ping dig nslookup traceroute
     ls cd pwd chmod chown grep awk sed cat tail head mkdir touch find ps top htop
     docker podman compose kubectl helm ansible terraform npm pip python3 node
-    mysql mariadb postgres postgresql redis openssl powershell winget cmd os cidr vmware vcenter
+    mysql mariadb postgres postgresql redis openssl powershell winget cmd os cidr vmware vcenter cli dns wsl rsync
     """.split(whereSeparator: { $0.isWhitespace }).map { String($0) })
     private let names = """
     Python JavaScript TypeScript ChatGPT OpenAI GitHub GitLab Windows PowerPoint Excel
@@ -245,7 +245,7 @@ final class Reviewer {
         return word.count > 2 && known(word, fa: false)
     }
 
-    /// Direct F10. Only map a whole line when it is safe to infer a single direction.
+    /// Automatic correction. Only map a whole line when it is safe to infer a single direction.
     /// Edits use original UTF-16 ranges, leaving spaces, code and separators untouched.
     func direct(_ text: String, layout: FlipLayout, activePersian: Bool = false,
                 capsLock: Bool = false) -> (String, Bool) {
@@ -255,12 +255,10 @@ final class Reviewer {
         var target = activePersian
         var line = [(range: NSRange, raw: String)]()
         var last = 0
-        let multiline = text.contains(where: { $0.isNewline })
 
         func finishLine() {
             guard !line.isEmpty else { return }
             defer { line.removeAll(keepingCapacity: true) }
-            let phrase = multiline || line.count > 1
             var persianWords = 0
             var knownPersian = 0, englishReadings = 0
             var commonPersian = false
@@ -281,7 +279,18 @@ final class Reviewer {
                     let other = layout.convert(part, fromPersian: true)
                     if other == "a" || other == "i" || englishWord(other) { englishReadings += 1 }
                 }
-                if phrase && (englishWord(word) || raw == "I" || raw == "a") { continue }
+                if englishWord(word) || raw == "I" || raw == "a" { continue }
+                // Protect contractions and plausible product names even in a
+                // long, otherwise mistyped phrase. A real Shift mapping wins.
+                if word.range(of: #"^[A-Za-z]+['’](?:s|ll|re|ve|d|t|m)$"#, options: [.regularExpression, .caseInsensitive]) != nil,
+                   let stem = word.split(whereSeparator: { $0 == "'" || $0 == "’" }).first,
+                   stem == "I" || englishWord(String(stem)) { continue }
+                let core = word.trimmingCharacters(in: CharacterSet.letters.inverted)
+                if core != word && englishWord(core) { continue }
+                if word.count >= 4 && (word.first?.isUppercase == true || word.count >= 9 || word.dropFirst().contains(where: { $0.isUppercase })),
+                   word.unicodeScalars.allSatisfy(latinLetter),
+                   !known(layout.convert(word, fromPersian: false), fa: true),
+                   !known(layout.convert(word.lowercased(), fromPersian: false), fa: true) { continue }
                 pending.append((range, raw))
             }
             guard !pending.isEmpty else { return }
@@ -295,9 +304,15 @@ final class Reviewer {
             let englishRun = !(persianWords == 2 && commonPersian) &&
                 englishReadings >= 2 && englishReadings > knownPersian &&
                 knownPersian * 2 <= persianWords && englishReadings * 4 >= persianWords * 3
-            let inSentence = !englishRun && (persianWords > 1 || (phrase && knownPersian > 0) ||
-                                               (multiline && persianWords > 0 && englishReadings == 0))
-            if inSentence {
+            let toPersian = layout.flip(prose, activePersian: activePersian).1
+            let evidence = pending.filter { token in
+                let keys = fold && toPersian ? token.raw.lowercased() : token.raw
+                let value = layout.convert(keys, fromPersian: !toPersian)
+                return value != keys && known(value.trimmingCharacters(in: Self.edges), fa: toPersian)
+            }.count
+            let inSentence = !englishRun && (persianWords > 1 || knownPersian > 0 ||
+                                               (persianWords > 0 && englishReadings == 0))
+            if inSentence || evidence == 0 {
                 // Scan only editable fragments. Map findings back through each token
                 // rather than changing the spelling of unrecognized Persian words.
                 var probe = ""
@@ -320,16 +335,9 @@ final class Reviewer {
                                               replacement: item.replacement, line: 1, checked: true))
                     edits += 1
                 }
-                if edits > 0 { target = knownPersian > 0 || edits < persianWords }
+                if edits > 0 { target = inSentence ? knownPersian > 0 || edits < persianWords : toPersian }
                 return
             }
-            let toPersian = layout.flip(prose, activePersian: activePersian).1
-            // A whole draft often includes unrelated server names and inventory headings.
-            if multiline && toPersian && !pending.contains(where: { token in
-                let keys = fold ? token.raw.lowercased() : token.raw
-                let value = layout.convert(keys, fromPersian: false)
-                return value != keys && known(value.trimmingCharacters(in: Self.edges), fa: true)
-            }) { return }
             for (range, raw) in pending {
                 var keys = raw
                 if toPersian && fold {
