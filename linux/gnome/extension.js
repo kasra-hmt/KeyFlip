@@ -10,10 +10,10 @@ export default class KeyFlipExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
         this._bindings = [];
-        for (const [name, smart] of [['keyflip-convert', false], ['keyflip-review', true]]) {
+        for (const name of ['keyflip-convert', 'keyflip-backup']) {
             const action = Main.wm.addKeybinding(name, this._settings,
                 Meta.KeyBindingFlags.IGNORE_AUTOREPEAT ?? Meta.KeyBindingFlags.NONE,
-                Shell.ActionMode.NORMAL, () => this._invoke(smart));
+                Shell.ActionMode.NORMAL, () => this._invoke());
             if (action)
                 this._bindings.push(name);
             else
@@ -21,7 +21,7 @@ export default class KeyFlipExtension extends Extension {
         }
     }
 
-    _invoke(smart) {
+    _invoke() {
         const window = global.display.focus_window;
         if (this._child || !window)
             return;
@@ -34,7 +34,7 @@ export default class KeyFlipExtension extends Extension {
         const active = manager.currentSource;
         const persian = source => ['ir', 'ir+winkeys'].includes(source?.id);
         const fa = persian(active) ? active : Object.values(manager.inputSources).find(persian);
-        const args = [program, smart ? '--smart' : '--shell-flip'];
+        const args = [program, '--shell-flip'];
         // The helper may start after the user has switched to another app.
         const pid = window.get_pid?.();
         if (Number.isInteger(pid) && pid > 0)
@@ -48,9 +48,13 @@ export default class KeyFlipExtension extends Extension {
             this._child.communicate_utf8_async(null, null, (child, res) => {
                 try {
                     const [, stdout] = child.communicate_utf8_finish(res);
-                    if (child !== this._child || smart || !child.get_successful() ||
+                    if (child !== this._child ||
                         global.display.focus_window !== window || Main.sessionMode.isLocked)
                         return;
+                    if (!child.get_successful()) {
+                        Main.notify('KeyFlip', 'اصلاح متن در این کادر انجام نشد.');
+                        return;
+                    }
                     const lang = stdout.trim();
                     if (lang !== 'us' && lang !== 'ir')
                         return;

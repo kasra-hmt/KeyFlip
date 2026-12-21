@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from time import sleep, monotonic
 
 from test_core import LINUX, sample
-from editor import Atspi, GLib, Unavailable, children, capture, contents
+from editor import Atspi, GLib, Unavailable, capture, contents
 from x11keys import Keyboard, X, XK, display
 from Xlib.ext import xtest
 
@@ -57,17 +57,23 @@ def key(*names):
     sleep(0.38)
 
 
-def click(label):
-    def locate():
-        queue = list(children(Atspi.get_desktop(0)))
-        while queue:
-            node = queue.pop()
-            if node.get_role() == Atspi.Role.PUSH_BUTTON and node.get_name() == label:
-                return node
-            queue.extend(children(node))
-    button = wait(locate)
-    assert Atspi.Action.do_action(button, 0)
-    sleep(0.45)
+def conflict():
+    root = server.screen().root
+    for sym, mods, name in [(XK.XK_F10, 0, "F10"), (XK.XK_k, X.ControlMask | X.Mod1Mask, "Ctrl+Alt+K")]:
+        code = server.keysym_to_keycode(sym)
+        root.grab_key(code, mods, False, X.GrabModeAsync, X.GrabModeAsync)
+        server.sync()
+        tracker = Keyboard()
+        try:
+            assert tracker.grab(lambda: None) == [name]
+            assert len(tracker.bindings) == 1
+            root.ungrab_key(code, mods)
+            server.sync()
+            assert not tracker.retry() and not tracker.retry()
+            assert len(tracker.bindings) == 2
+        finally:
+            tracker.close()
+    print("PASS X11 simultaneous shortcuts, independent conflicts and recovery")
 
 
 def focus_change():
@@ -80,7 +86,8 @@ def focus_change():
     try:
         for window in windows:
             window.map()
-        assert not tracker.grab(calls.append)
+        assert not tracker.grab(lambda: calls.append(False))
+        assert set(tracker.bindings.values()) == {"F10", "Ctrl+Alt+K"}
         code = server.keysym_to_keycode(XK.XK_F10)
         assert (code, X.ShiftMask) not in tracker.bindings
         for change in (True, False):
@@ -106,6 +113,7 @@ def focus_change():
 
 
 def tests(program):
+    conflict()
     focus_change()
     with process([*program, "--background"]) as app:
         sleep(0.75)
@@ -156,18 +164,27 @@ def tests(program):
             assert keyboard.group() == 1
             assert keyboard.switch("us")
             print("PASS selection, original prefix and suffix")
-        with field("draft", value=sample()[0]):
-            original, _, expected = sample()
-            d = wait(capture)
-            assert d.text == original
-            key("Control_L", "F10")
-            click("انصراف")
-            assert contents(d.node) == original
-            key("Control_L", "Alt_L", "space")
-            click("اعمال تغییرها")
-            wait(lambda: contents(d.node) == expected)
-            assert keyboard.group() == 0
-            print("PASS 30 lines, cancel Ctrl+F10, apply Ctrl+Alt+Space, 6 corrections")
+        for chord in [("F10",), ("Control_L", "Alt_L", "k")]:
+            with field("entry"):
+                assert wait(capture).part == "sghl"
+                key(*chord)
+                wait(lambda: capture().text == "hi سلام and more")
+                assert keyboard.group() == 1
+            with field("draft", value="اثممخ صخقمی"):
+                assert wait(capture).part == "اثممخ صخقمی"
+                key(*chord)
+                wait(lambda: capture().text == "hello world")
+                assert keyboard.group() == 0
+            with field("draft", value=sample()[0]):
+                original, _, expected = sample()
+                d = wait(capture)
+                assert d.text == original
+                key("Control_L", "a")
+                wait(lambda: capture().selected)
+                key(*chord)
+                wait(lambda: contents(d.node) == expected)
+                assert keyboard.switch("us")
+            print("PASS", chord, "selection, line, XKB switch and 30-line automatic correction")
         with field("password"):
             try:
                 capture()
@@ -188,10 +205,10 @@ def tests(program):
             d = wait(capture)
             key("x")
             try:
-                d.replace("سلام", after_review=True)
+                d.replace("سلام")
             except Unavailable:
                 assert contents(d.node) == "hi x and more"
-                print("PASS stale review rejected")
+                print("PASS stale edit rejected")
             else:
                 raise AssertionError("Expected stale draft rejection")
     with field("entry"):
@@ -213,22 +230,23 @@ def tests(program):
     from gi.repository import Gdk, Gtk
     from unittest.mock import patch
     from x11paste import Paste
-    code = server.keysym_to_keycode(XK.XK_F10)
     paste = Paste(keyboard)
-    xtest.fake_input(server, X.KeyPress, code)
-    server.sync()
-    try:
-        assert paste.pressed()
-        try:
-            paste.chord("Shift_L", "End")
-        except Unavailable:
-            pass
-        else:
-            raise AssertionError("Shift+End while F10 held")
-    finally:
-        xtest.fake_input(server, X.KeyRelease, code)
+    for sym in (XK.XK_F10, XK.XK_k):
+        code = server.keysym_to_keycode(sym)
+        xtest.fake_input(server, X.KeyPress, code)
         server.sync()
-    print("PASS no synthetic Shift while F10 held")
+        try:
+            assert paste.pressed()
+            try:
+                paste.chord("Shift_L", "End")
+            except Unavailable:
+                pass
+            else:
+                raise AssertionError("Shift+End while trigger held")
+        finally:
+            xtest.fake_input(server, X.KeyRelease, code)
+            server.sync()
+    print("PASS no synthetic Shift while F10 or K held")
     board = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
     board.set_text("keep this", -1)
     Gdk.Display.get_default().sync()

@@ -2,27 +2,31 @@
 
 Fix text typed with the wrong Persian or English keyboard layout. Select a fragment or put the caret on the line to correct.
 
-**Windows preview 1.4.11** uses **F10** as the primary shortcut and **Ctrl+Alt+K** as a backup. Both are active together and run the same automatic correction. Release the keys to apply it. Click the tray icon to see the available shortcuts. If one is busy, KeyFlip keeps the other active and retries the unavailable shortcut every 15 seconds.
-
-**Stable 1.4.9** on Windows, macOS and Linux uses **F10** for direct conversion and **Ctrl+F10** for review. [Stable instructions](https://github.com/kasra-hmt/KeyFlip/blob/v1.4.9/README.md).
+**Press F10 and release it.** The backup shortcut is **Ctrl+Alt+K** on Windows and Linux, or **Control+Option+K** on macOS. Both shortcuts do the same thing. KeyFlip checks each selected line, keeps recognized words and commands, then requests the matching keyboard layout after an edit. It does not monitor ordinary typing.
 
 | Platform | Download | Setup |
 |---|---|---|
-| Windows 10 and 11 · Preview | [KeyFlip.exe](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.11/KeyFlip.exe) | [Windows](Readme-fa.txt) |
-| Windows 10 and 11 · Stable | [KeyFlip.exe](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.9/KeyFlip.exe) | [Windows](https://github.com/kasra-hmt/KeyFlip/blob/v1.4.9/Readme-fa.txt) |
-| macOS 13+ · Apple silicon and Intel | [KeyFlip.app in ZIP](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.9/KeyFlip-macOS-1.4.9.zip) | [macOS](macos/README.md) |
-| Ubuntu and Debian | [Debian package](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.9/keyflip_1.4.9-1_all.deb) | [X11 and Wayland](linux/README.md) |
-| Other Linux distributions | [Portable archive](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.9/KeyFlip-Linux-1.4.9.tar.gz) | [Dependencies](linux/README.md#portable-build) |
+| Windows 10 and 11 | [KeyFlip.exe](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.5.0/KeyFlip.exe) | [Windows](Readme-fa.txt) |
+| macOS 13+ · Apple silicon and Intel | [KeyFlip.app in ZIP](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.5.0/KeyFlip-macOS-1.5.0.zip) | [macOS](macos/README.md) |
+| Ubuntu and Debian | [Debian package](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.5.0/keyflip_1.5.0-1_all.deb) | [X11 and Wayland](linux/README.md) |
+| Other Linux distributions | [Portable archive](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.5.0/KeyFlip-Linux-1.5.0.tar.gz) | [Dependencies](linux/README.md#portable-build) |
 
-The Windows executable is unsigned and may trigger Microsoft SmartScreen. The Mac build is ad hoc signed and has not been notarized by Apple. The GNOME Wayland extension is experimental. [Download the 1.4.9 packages and checksums](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.9).
+The Windows executable is unsigned and may trigger Microsoft SmartScreen. The Mac build is ad hoc signed and has not been notarized by Apple. The GNOME Wayland extension is experimental. [Download the 1.5.0 packages and checksums](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.5.0).
 
-[Preview notes and checksums](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.11). The preview is a manual download. The built-in updater installs stable versions only.
+| Sample input | After either shortcut |
+|---|---|
+| `sghl o,f isjd` | سلام خوب هستی |
+| فایل دخفثس رو پیدا کن | فایل <bdi>notes</bdi> رو پیدا کن |
+| `sghl systemctl status o,f` | سلام <bdi>systemctl status</bdi> خوب |
+| اثممخ | `hello` |
 
-Try the Windows preview on «فایل دخفثس رو پیدا کن» to get «فایل notes رو پیدا کن». A selection can span several lines. Detection is offline and heuristic. Names and ambiguous words may be missed or changed. Use the editor's Undo command where supported. Running the shortcut again checks the new text.
+The 1.5.0 release replaces the separate review shortcuts with automatic correction. To check several lines, select them first. To undo an edit use the editor's Undo command. Applying the shortcut again checks the new text. Detection is offline and heuristic. Short words and proper names can be ambiguous.
+
+On Mac, the backup shortcut stays available to VoiceOver when it is enabled. On Linux, use X11 or enable the bundled GNOME Shell extension on supported Wayland sessions. Other Wayland desktops require manual key bindings and may limit layout switching. See the platform guides above.
 
 ## Updating on macOS and Linux
 
-If you have a version older than 1.4.7, install 1.4.9 manually once. On macOS, choose **بررسی به‌روزرسانی…** from the menu bar and confirm the installation. On Linux, clear the manual editor after saving your work and click **بررسی به‌روزرسانی** at the top of the window. This also installs the update if available. Debian and Ubuntu may ask for administrator approval. Portable installations need a writable folder.
+If you have a version older than 1.4.7, install 1.5.0 manually once. On macOS, choose **بررسی به‌روزرسانی…** from the menu bar and confirm the installation. On Linux, save and clear any text in the optional editor, then click **بررسی به‌روزرسانی** in the window. This also installs the update if available. After updating a portable installation on GNOME Wayland, reinstall the bundled extension and sign out and back in. Debian and Ubuntu may ask for administrator approval. Portable installations need a writable folder.
 
 The check runs only on request. It looks for the newest stable package for your installation among the last 100 GitHub releases and verifies its size and SHA-256 against GitHub before installation. It sends no draft or clipboard content. KeyFlip restarts after installation. See the [Mac](macos/README.md) and [Linux](linux/README.md) guides for permissions and limitations.
 
@@ -44,22 +48,22 @@ The check contacts GitHub only on request. It sends no draft or clipboard text. 
 
 ### نصب در لینوکس
 
-در اوبونتو یا دبیان [بستهٔ نصب](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.9/keyflip_1.4.9-1_all.deb) را بگیر. در پوشهٔ دانلود فرمان <code dir="ltr">sudo apt install ./keyflip_1.4.9-1_all.deb</code> را اجرا کن. در X11 برنامه را از منو باز کن. در GNOME روی Wayland، پس از خروج و ورود دوباره، افزونهٔ KeyFlip را فعال کن. [راهنمای فارسی لینوکس و محدودیت‌ها](linux/README.md)
+در اوبونتو یا دبیان [بستهٔ نصب](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.5.0/keyflip_1.5.0-1_all.deb) را بگیر. در پوشهٔ دانلود فرمان <code dir="ltr">sudo apt install ./keyflip_1.5.0-1_all.deb</code> را اجرا کن. در X11 برنامه را از منو باز کن. در GNOME روی Wayland، پس از خروج و ورود دوباره، افزونهٔ KeyFlip را فعال کن. [راهنمای فارسی لینوکس و محدودیت‌ها](linux/README.md)
 
 ### نصب در ویندوز
 
-در [نسخهٔ آزمایشی ویندوز](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.11) فایل <bdi>KeyFlip.exe</bdi> را بگیر. اگر نسخهٔ دیگری باز است ابتدا از آیکن کنار ساعت خارج شو. برنامهٔ جدید را اجرا کن و برای دیدن میان‌بر فعال روی آیکن کلیک کن.
+در [نسخهٔ ۱٫۵٫۰](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.5.0) فایل <bdi>KeyFlip.exe</bdi> را بگیر. اگر نسخهٔ دیگری باز است ابتدا از آیکن کنار ساعت خارج شو. برنامهٔ جدید را اجرا کن و برای دیدن میان‌برهای فعال روی آیکن کلیک کن.
 
 ### میان‌برها
 
-- در نسخهٔ آزمایشی ۱٫۴٫۱۱ ویندوز، <bdi>F10</bdi> کلید اصلی و <bdi>Ctrl+Alt+K</bdi> میان‌بر جایگزین است. هر دو هم‌زمان فعال‌اند و با رها کردن کلیدها همان اصلاح خودکار را روی متن انتخاب‌شده یا خط جاری انجام می‌دهند. اگر یکی از میان‌برها در اختیار برنامهٔ دیگری باشد، دیگری همچنان کار می‌کند.
-- در نسخهٔ پایدار ۱٫۴٫۹ ویندوز، مک و لینوکس <bdi>F10</bdi> تبدیل را انجام می‌دهد و <bdi>Ctrl+F10</bdi> پنجرهٔ بازبینی را باز می‌کند.
+- در هر سه سیستم‌عامل، <bdi>F10</bdi> کلید اصلی است. در ویندوز و لینوکس از <bdi>Ctrl+Alt+K</bdi> و در مک از <bdi>Control+Option+K</bdi> هم می‌توانی استفاده کنی. هر دو میان‌بر همان اصلاح خودکار را انجام می‌دهند. وقتی VoiceOver روشن باشد، مک میان‌بر دوم را برای آن آزاد می‌گذارد.
+- اگر چیزی انتخاب نکرده باشی، برنامه خط جاری را بررسی می‌کند. اگر بخشی از متن را انتخاب کنی، فقط همان بخش اصلاح می‌شود. به انتخاب حالت یا تأیید تک‌تک واژه‌ها نیازی نیست.
 
 برای چند خط، محدوده را انتخاب کن. «فایل دخفثس رو پیدا کن» به «فایل notes رو پیدا کن» تبدیل می‌شود. تشخیص محلی است و ممکن است در نام‌های خاص و مخفف‌ها اشتباه کند. برای بازگرداندن ویرایش از Undo در همان برنامه استفاده کن.
 
 ### به‌روزرسانی مک و لینوکس
 
-اگر نسخه‌ات قدیمی‌تر از ۱٫۴٫۷ است، نسخهٔ ۱٫۴٫۹ را یک بار دستی نصب کن. در مک از آیکون نوار منو **بررسی به‌روزرسانی…** را بزن و نصب را تأیید کن. در لینوکس بعد از ذخیره و پاک کردن متن کادر، بالای پنجره **بررسی به‌روزرسانی** را بزن. برنامه نسخهٔ پایدار مناسب دستگاهت را بررسی و در صورت وجود نسخهٔ تازه، نصب می‌کند و دوباره باز می‌شود. در اوبونتو و دبیان ممکن است سیستم اجازهٔ مدیر را بخواهد.
+اگر نسخه‌ات قدیمی‌تر از ۱٫۴٫۷ است، نسخهٔ ۱٫۵٫۰ را یک بار دستی نصب کن. در مک از آیکون نوار منو **بررسی به‌روزرسانی…** را بزن و نصب را تأیید کن. در لینوکس اگر در کادر برنامه متنی داری، آن را ذخیره و کادر را خالی کن. سپس **بررسی به‌روزرسانی** را بزن. برنامه نسخهٔ پایدار مناسب دستگاهت را بررسی و در صورت وجود نسخهٔ تازه، نصب می‌کند و دوباره باز می‌شود. در اوبونتو و دبیان ممکن است سیستم اجازهٔ مدیر را بخواهد. در نصب قابل‌حمل روی GNOME Wayland، افزونهٔ همراه نسخهٔ جدید را دوباره نصب کن و از حساب کاربری خارج شو و دوباره وارد شو.
 
 ### به‌روزرسانی ویندوز
 
@@ -76,6 +80,10 @@ KeyFlip روی ویندوز ۱۰ و ۱۱ با <bdi>.NET Framework 4.8</bdi> اج
 [راهنمای فارسی](Readme-fa.txt) · [متن نمونه](KeyFlip-Sample.txt)
 
 </div>
+
+## Shared regression tests
+
+The Windows, macOS and Linux test suites read [the same input and expected output pairs](tests/automatic.tsv). Each pair is checked again after correction to catch accidental reversals. The platform suites also exercise selection boundaries, focus changes and updates.
 
 ## Build and test on Windows
 

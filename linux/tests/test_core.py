@@ -27,7 +27,17 @@ class Core(unittest.TestCase):
             self.assertEqual(layout.convert("سلام خوب هستی", True), "sghl o,f isjd")
             self.assertEqual(layout.flip("اثممخ"), ("hello", "us"))
             self.assertEqual(layout.flip("☀ sghl\nnkdh"), ("☀ سلام\nدنیا", "ir"))
-            self.assertEqual(layout.flip("m")[0], "ئ" if winkeys else "پ")
+            self.assertEqual(layout.convert("m", False), "ئ" if winkeys else "پ")
+
+    def test_automatic(self):
+        rows = (LINUX.parent / "tests/automatic.tsv").read_text(encoding="utf-8").splitlines()
+        self.assertTrue(rows)
+        for layout in (Layout(), Layout(True)):
+            for row in rows:
+                source, expected = row.split("\t")
+                with self.subTest(source=source):
+                    self.assertEqual(layout.flip(source)[0], expected)
+                    self.assertEqual(layout.flip(expected)[0], expected)
 
     def test_context(self):
         source = "برو برام اطلاعتشو رو درار و دخفثس رو هم پیدا کن"
@@ -77,7 +87,8 @@ class Core(unittest.TestCase):
             self.assertEqual(layout.flip("SGHL systemctl status")[0], "سلام systemctl status")
             self.assertEqual(layout.flip("سلام O,F ISJD و API")[0], "سلام خوب هستی و API")
             self.assertEqual(layout.flip("SGHL hF", caps_lock=True)[0], "سلام آب")
-            self.assertEqual(layout.flip("HC?")[0], "آژ؟")
+            self.assertEqual(layout.convert("HC?", False), "آژ؟")
+            self.assertEqual(layout.flip("HC?")[0], "HC?")
             self.assertEqual(layout.flip(";I", caps_lock=True)[0], "که")
 
     def test_spans(self):
@@ -86,8 +97,7 @@ class Core(unittest.TestCase):
         self.assertEqual(span(text, 7), (3, 7))
         self.assertEqual(span(text, 8), (3, 7))
         self.assertEqual(span(text, len(text)), (9, len(text)))
-        self.assertEqual(span(text, 1, (5, 0), True), (0, 5))
-        self.assertEqual(span(text, 3, smart=True), (0, len(text)))
+        self.assertEqual(span(text, 1, (5, 0)), (0, 5))
         self.assertEqual(span("", 0), (0, 0))
         with self.assertRaises(ValueError):
             span(text, 0, (0, 99))

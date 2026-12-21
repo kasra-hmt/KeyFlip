@@ -11,7 +11,6 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--background", action="store_true", help="start hidden on X11")
     modes.add_argument("--flip", action="store_true", help="convert selection or current line once")
-    modes.add_argument("--smart", action="store_true", help="review selection or draft once")
     modes.add_argument("--stdin", action="store_true", help="convert standard input to standard output")
     modes.add_argument("--shell-flip", action="store_true", help=argparse.SUPPRESS)
     modes.add_argument("--self-check", action="store_true", help=argparse.SUPPRESS)
@@ -38,13 +37,13 @@ def main():
     from window import App, action, message
     x11 = (os.environ.get("XDG_SESSION_TYPE", "").lower() != "wayland"
            and "X11" in type(Gdk.Display.get_default()).__name__)
-    if args.flip or args.shell_flip or args.smart:
+    if args.flip or args.shell_flip:
         keyboard = None
         try:
             if x11 and not args.shell_flip:
                 from x11keys import Keyboard
                 keyboard = Keyboard()
-            return action(args.smart, keyboard, args)
+            return action(keyboard, args)
         except Exception as exc:
             message(str(exc))
             return 1

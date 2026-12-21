@@ -83,7 +83,7 @@ _TOOLS = frozenset((
     "git nginx apache2 httpd ufw iptables nft netstat ip ping dig nslookup traceroute "
     "ls cd pwd chmod chown grep awk sed cat tail head mkdir touch find ps top htop "
     "docker podman compose kubectl helm ansible terraform npm pip python3 node "
-    "mysql mariadb postgres postgresql redis openssl powershell winget cmd os cidr"
+    "mysql mariadb postgres postgresql redis openssl powershell winget cmd os cidr vmware vcenter cli dns wsl rsync"
 ).split())
 _PATH = r"(?:[a-z]:[\\/]|\\\\|(?:\.{1,2}|~)?/)"
 _LITERAL = re.compile(
@@ -92,7 +92,6 @@ _LITERAL = re.compile(
 _EDGES = ".,;:!?(){}[]<>\"'«»،؛؟"
 _CODE = chr(96)
 _TERMS = re.compile(rf"""{_CODE}[^{_CODE}]*{_CODE}|"{_PATH}[^"]*"|'{_PATH}[^']*'|\S+""", re.I)
-_LINES = re.compile(r"\r\n|[\n\r\v\u0085\u2028\u2029]")
 _FA_RUN = re.compile(r"[\u0620-\u063f\u0641-\u065f\u0670-\u06d3\u200c]+")
 _SWAP_CASE = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
                            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
@@ -127,7 +126,6 @@ class Layout:
         target = "ir" if active_fa else "us"
         result = []
         fence = None
-        multiline = bool(_LINES.search(text))
         for row in text.splitlines(keepends=True):
             marker = row.lstrip()[:3]
             if fence or marker in (_CODE*3, "~~~"):
@@ -137,13 +135,13 @@ class Layout:
                     fence = marker
                 result.append(row)
                 continue
-            corrected, lang = self._line(row, active_fa, caps_lock, multiline)
+            corrected, lang = self._line(row, active_fa, caps_lock)
             result.append(corrected)
             if row != corrected:
                 target = lang
         return "".join(result), target
 
-    def _persian_context(self, raw, phrase):
+    def _persian_context(self, raw):
         en, fa = dictionaries()
         count = persian = latin = 0
         for token in raw:
@@ -160,27 +158,28 @@ class Layout:
                 alt = self.convert(word, True)
                 if alt in ("a", "i", "I") or english(alt, en):
                     latin += 1
-        if not count or (not phrase and count == 1):
+        if not count:
             return False
+        if count == 1:
+            return bool(persian)
         # A wrong-layout English sentence can contain Persian words like هس ("is").
         if latin >= 2 and latin > persian and latin * 4 >= count * 3:
             return False
         return persian > 0 or count >= 2 and (latin > 0 or any(re.search("[a-zA-Z]", t) for t in raw))
 
-    def _line(self, line, active_fa, caps_lock, multiline):
+    def _line(self, line, active_fa, caps_lock):
         terms = list(_TERMS.finditer(line))
-        phrase = multiline or len(terms) > 1
         en, fa = dictionaries()
         protected = [literal(t[0]) for t in terms]
         words = [t[0].strip(_EDGES) for t in terms]
         raw = [t[0] for t, skip in zip(terms, protected) if not skip]
-        if self._persian_context(raw, phrase):
+        def correct_words():
             # Unknown spellings in Persian prose are not proof of a layout error.
             # Probe only unprotected text, then splice accepted changes into the original.
             probe = list(line)
             for term, skip in zip(terms, protected):
                 part = term[0]
-                if skip:
+                if skip and literal(part):
                     probe[term.start():term.end()] = " " * len(part)
                 elif (3 <= len(part) <= 80 and part.isascii() and part.isupper()
                       and not english(part, en) and self.convert(part.lower(), False) in fa):
@@ -188,18 +187,32 @@ class Layout:
             changes = [c for c in scan("".join(probe), self) if c.checked]
             for c in changes:
                 c.original = line[c.start:c.start+len(c.original)]
-            return apply(line, changes), "ir"
+            return apply(line, changes)
 
-        if phrase:
-            for i, word in enumerate(words):
-                part = terms[i][0]
-                if protected[i]:
-                    continue
-                if english(word, en):
-                    # Edge punctuation may itself be a Persian letter.
-                    protected[i] = word == part or self.convert(part.lower(), False) not in fa
-                elif part in ("I", "a"):
-                    protected[i] = any(english(words[j], en) for j in (i-1, i+1) if 0 <= j < len(words))
+        if self._persian_context(raw):
+            return correct_words(), "ir"
+
+        for i, word in enumerate(words):
+            part = terms[i][0]
+            if protected[i]:
+                continue
+            if english(word, en):
+                # Edge punctuation may itself be a Persian letter.
+                protected[i] = word == part or self.convert(part.lower(), False) not in fa
+            elif part in ("I", "a"):
+                protected[i] = any(english(words[j], en) or re.search("['’]", words[j])
+                                   for j in (i-1, i+1) if 0 <= j < len(words))
+            elif re.fullmatch("[a-zA-Z]+['’](s|ll|re|ve|d|t|m)", word, re.I):
+                stem = re.split("['’]", word)[0]
+                protected[i] = stem == "I" or english(stem, en)
+            elif 4 <= len(word) <= 80 and re.fullmatch("[a-zA-Z\U00010000-\U0010ffff]+", word):
+                if re.search("[a-z][A-Z]", word) and not ("B" in word and self.forward.get("B") == "\u200c"):
+                    protected[i] = True
+                elif not word.isascii():
+                    protected[i] = english(re.sub("[\U00010000-\U0010ffff]", "", word), en)
+                elif word[0].isupper() or len(word) >= 9:
+                    protected[i] = not any(known(self.convert(w, False), True, fa)
+                                           for w in (word, word.lower()))
         source = "".join(t[0] for t, skip in zip(terms, protected) if not skip)
         persian = sum(is_fa(c) for c in source)
         latin = sum(c.isascii() and c.isalpha() for c in source)
@@ -210,15 +223,23 @@ class Layout:
         upper = sum("A" <= c <= "Z" for c in source)
         lower = sum("a" <= c <= "z" for c in source)
         fold = not from_fa and ((not lower and upper >= 3) or (caps_lock and upper > lower*2))
-        if multiline:
-            # A selected draft may also contain unrelated headings or table rows.
-            # Leave each such row unchanged unless a replacement has lexical support.
-            def recognized(part):
-                mapped = self.convert(part.translate(_SWAP_CASE) if fold else part, from_fa)
-                word = normal(mapped.strip(_EDGES), not from_fa)
-                return len(word) >= 2 and word in (en if from_fa else fa)
-            if not any(recognized(t[0]) for t, skip in zip(terms, protected) if not skip):
-                return line, "ir" if active_fa else "us"
+        # Apply the same evidence threshold to single words and multiline selections.
+        # For incomplete evidence in a short phrase, accept only confident edits.
+        evidence = unknown = 0
+        standard_space = False
+        for term, skip in zip(terms, protected):
+            if skip:
+                continue
+            part = term[0].translate(_SWAP_CASE) if fold else term[0]
+            mapped = self.convert(part, from_fa).strip(_EDGES)
+            if not from_fa and "\u200c" in mapped[1:]:
+                standard_space = True
+            if 2 <= len(mapped) <= 80 and known(mapped, not from_fa, en if from_fa else fa):
+                evidence += 1
+            else:
+                unknown += 1
+        if not evidence or (not standard_space and not from_fa and evidence <= 3 and unknown):
+            return correct_words(), "us" if from_fa else "ir"
         pieces = []
         pos = 0
         for term, skip in zip(terms, protected):
@@ -230,14 +251,12 @@ class Layout:
         return "".join(pieces)+line[pos:], "us" if from_fa else "ir"
 
 
-def span(text, caret, selection=None, smart=False):
+def span(text, caret, selection=None):
     if selection and selection[0] != selection[1]:
         a, b = sorted(selection)
         if not 0 <= a <= b <= len(text):
             raise ValueError("Invalid selection")
         return a, b
-    if smart:
-        return 0, len(text)
     if not 0 <= caret <= len(text):
         raise ValueError("Invalid caret")
     if 0 < caret < len(text) and text[caret-1:caret+1] == "\r\n":

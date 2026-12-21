@@ -25,7 +25,7 @@ Maintainer: KeyFlip <keyflip@localhost>
 Homepage: https://github.com/kasra-hmt/KeyFlip
 Depends: python3 (>= 3.9), python3-gi, gir1.2-gtk-3.0, gir1.2-atspi-2.0, at-spi2-core, python3-xlib, libx11-6, libxkbcommon0, xkb-data, ca-certificates, pkexec | policykit-1
 Description: Fix text typed with the wrong Persian or English keyboard layout
- Convert a selection or current line with F10 and review mixed text offline.
+ Correct a selection or current line offline with F10 or Ctrl+Alt+K.
  Includes X11 shortcuts and an optional GNOME Shell extension for Wayland.
 """
 

@@ -11,7 +11,7 @@ PLAIN = {"TARGETS", "TIMESTAMP", "MULTIPLE", "SAVE_TARGETS", "UTF8_STRING", "STR
          "COMPOUND_TEXT", "TEXT", "text/plain", "text/plain;charset=utf-8",
          "text/plain;charset=UTF-8", "text/plain;charset=US-ASCII"}
 CHANGED = "کادر یا انتخاب عوض شد. دوباره F10 را بزن."
-CLIP = "برای حفظ محتوای کلیپ‌بورد، تبدیل متوقف شد. از تبدیل دستی استفاده کن."
+CLIP = "برای حفظ محتوای کلیپ‌بورد، تبدیل متوقف شد. از کادر متن در KeyFlip استفاده کن."
 
 
 def tick():
@@ -37,8 +37,18 @@ class Paste:
         mask = self.conn.screen().root.query_pointer().mask
         if mask & (X.ControlMask | X.Mod1Mask | X.ShiftMask | X.Mod4Mask | X.Button1Mask):
             return True
-        code = self.conn.keysym_to_keycode(XK.XK_F10)
-        return bool(self.conn.query_keymap()[code//8] & (1 << (code % 8)))
+        held = self.conn.query_keymap()
+        for sym in (XK.XK_F10, XK.XK_k):
+            code = self.conn.keysym_to_keycode(sym)
+            if code and held[code // 8] & (1 << (code % 8)):
+                return True
+        return False
+
+    def wait_release(self):
+        deadline = monotonic() + 1.4
+        while self.pressed() and monotonic() < deadline:
+            tick()
+        return not self.pressed() and self.keyboard.focus() == self.focus
 
     def verify(self, draft):
         node = draft.node
@@ -87,10 +97,7 @@ class Paste:
     def __call__(self, draft, result):
         if not self.conn.has_extension("XTEST"):
             raise Unavailable("این محیط اجازهٔ چسباندن متن را نمی‌دهد.")
-        deadline = monotonic() + 1.4
-        while self.pressed() and monotonic() < deadline:
-            tick()
-        if self.pressed():
+        if not self.wait_release():
             raise Unavailable(CHANGED)
         board = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
         owner = self.owner()

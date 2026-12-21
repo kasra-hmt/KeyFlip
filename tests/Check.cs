@@ -94,6 +94,16 @@ internal static class Check {
             Eq("hello sghl",m.Convert("hello سلام",true),"existing Latin letters preserved");
             Eq("آژ؟",m.Convert("HC?",false),"Shift");
             bool reverse;
+            string cases=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"automatic.tsv");
+            foreach(var line in File.ReadAllLines(cases,Encoding.UTF8)){
+                var pair=line.Split('\t');
+                if(pair.Length!=2)throw new InvalidDataException("Invalid automatic.tsv row");
+                foreach(bool fa in new[]{true,false}){
+                    string result=m.ConvertTyped(pair[0],fa,false,out reverse);
+                    Eq(pair[1],result,"shared automatic sample "+pair[0]);
+                    Eq(pair[1],m.ConvertTyped(result,!reverse,false,out reverse),"repeat "+pair[0]);
+                }
+            }
             Eq("HC?",m.ConvertTyped("HC?",false,false,out reverse),"ambiguous acronym needs evidence");
             Eq("که",m.ConvertTyped(";I",false,true,out reverse),"Caps Lock on a short selection");
             Eq("سلام آب",m.ConvertTyped("SGHL hF",false,true,out reverse),"Shift pressed while Caps Lock is on");

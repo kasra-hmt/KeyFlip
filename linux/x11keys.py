@@ -1,4 +1,4 @@
-"""X11 passive grabs for the three shortcuts and XKB group switching."""
+"""X11 passive grabs for both shortcuts and XKB group switching."""
 import ctypes as C
 from time import monotonic
 
@@ -73,6 +73,10 @@ class Keyboard:
         self.last = 0.0
         self.held = set()
         self.releasing = {}
+        self.watch = GLib.io_add_watch(self.conn.fileno(), GLib.PRIORITY_DEFAULT, GLib.IO_IN, self.events)
+        return self.retry()
+
+    def retry(self):
         failed = []
         locks = {0, X.LockMask}
         modifiers = self.conn.get_modifier_mapping()
@@ -85,10 +89,11 @@ class Keyboard:
         for mask in locks:
             self.ignore |= mask
         for key, mods, label in [
-            ("F10", 0, "F10"), ("F10", X.ControlMask, "Ctrl+F10"),
-            ("space", X.ControlMask | X.Mod1Mask, "Ctrl+Alt+Space")
+            ("F10", 0, "F10"), ("k", X.ControlMask | X.Mod1Mask, "Ctrl+Alt+K")
         ]:
             code = self.conn.keysym_to_keycode(XK.string_to_keysym(key))
+            if (code, mods) in self.bindings:
+                continue
             if not code:
                 failed.append(label)
                 continue
@@ -105,9 +110,8 @@ class Keyboard:
                     if not err.get_error():
                         self.root.ungrab_key(code, mods | mask)
             else:
-                self.bindings[code, mods] = bool(mods)
+                self.bindings[code, mods] = label
         self.conn.flush()
-        self.watch = GLib.io_add_watch(self.conn.fileno(), GLib.PRIORITY_DEFAULT, GLib.IO_IN, self.events)
         return failed
 
     def events(self, *unused):
@@ -124,7 +128,7 @@ class Keyboard:
                     if monotonic() - self.last > 0.3:
                         self.last = monotonic()
                         # Do not let a quick window switch redirect the delayed hotkey.
-                        GLib.timeout_add(45, self.invoke, self.bindings[key], self.focus())
+                        GLib.timeout_add(45, self.invoke, self.focus())
             elif ev.type == X.KeyRelease and ev.detail in self.held and ev.detail not in self.releasing:
                 self.releasing[ev.detail] = GLib.timeout_add(25, self.release, ev.detail)
         return True
@@ -134,10 +138,9 @@ class Keyboard:
         self.held.discard(code)
         return False
 
-    def invoke(self, smart, focus):
-        # Glib can run nested event loops while the review dialog is open.
+    def invoke(self, focus):
         if focus and focus == self.focus():
-            self.callback(smart)
+            self.callback()
         return False
 
     def close(self):

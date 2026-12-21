@@ -61,13 +61,13 @@ def focused_field(target_pid=None):
                 queue.extend(children(node))
         except GLib.Error:
             continue
-    raise Unavailable("به کادر نوشتن دسترسی ندارم. از پنجرهٔ تبدیل دستی KeyFlip استفاده کن.")
+    raise Unavailable("به کادر نوشتن دسترسی ندارم. از کادر متن برای برنامه‌های ناسازگار KeyFlip استفاده کن.")
 
 
 def contents(node):
     n = Atspi.Text.get_character_count(node)
     if n < 0 or n > MAX_CHARS:
-        raise Unavailable("بخش کوتاه‌تری را در پنجرهٔ تبدیل دستی وارد کن.")
+        raise Unavailable("بخش کوتاه‌تری را در کادر متن برای برنامه‌های ناسازگار وارد کن.")
     value = Atspi.Text.get_text(node, 0, n)
     if value is None or len(value) != n:
         raise Unavailable("این ویرایشگر محدودهٔ متن را دقیق گزارش نمی‌کند.")
@@ -93,7 +93,7 @@ class Draft:
     def part(self):
         return self.text[self.start:self.end]
 
-    def replace(self, result, after_review=False, paste=None):
+    def replace(self, result, paste=None):
         if result == self.part:
             return False
         obj = self.node
@@ -101,17 +101,17 @@ class Draft:
         flags = obj.get_state_set()
         if (obj.get_role() in (Atspi.Role.PASSWORD_TEXT, Atspi.Role.TERMINAL)
                 or not flags.contains(Atspi.StateType.EDITABLE)
-                or (not after_review and not flags.contains(Atspi.StateType.FOCUSED))
+                or not flags.contains(Atspi.StateType.FOCUSED)
                 or contents(obj) != self.text):
             raise Unavailable("کادر یا نوشته تغییر کرده است. دوباره امتحان کن.")
-        if not after_review and (Atspi.Text.get_caret_offset(obj) != self.caret
-                                 or selection(obj) != ((self.start, self.end) if self.selected else None)):
+        if (Atspi.Text.get_caret_offset(obj) != self.caret
+                or selection(obj) != ((self.start, self.end) if self.selected else None)):
             raise Unavailable("انتخاب متن تغییر کرد. دوباره امتحان کن.")
         start, end = self.start, self.end
         if "EditableText" not in obj.get_interfaces():
-            if paste and not after_review:
+            if paste:
                 return paste(self, result)
-            raise Unavailable("پیشنهادها را با دکمهٔ کپی نتیجه به ویرایشگر منتقل کن.")
+            raise Unavailable("این ویرایشگر اجازهٔ جایگزینی متن را نمی‌دهد.")
         before, tail = self.text[:start], self.text[end:]
         combined = self.text[:end] + result + tail
         expected = before + result + tail
@@ -140,7 +140,7 @@ class Draft:
                 cursor(obj, self.caret)
                 if self.selected:
                     Atspi.Text.add_selection(obj, start, end)
-                if n == 0 and paste and not after_review:
+                if n == 0 and paste:
                     return paste(self, result)
                 raise Unavailable("ویرایشگر جایگزینی را قبول نکرد. متن اصلی حفظ شد.")
             raise Unavailable("ویرایشگر هم‌زمان متن را تغییر داد. نتیجه را پیش از ادامه بررسی کن.")
@@ -159,14 +159,14 @@ def selection(node):
     return None
 
 
-def capture(smart=False, target_pid=None):
+def capture(target_pid=None):
     node = focused_field(target_pid)
     value = contents(node)
     caret = Atspi.Text.get_caret_offset(node)
     selected = selection(node)
     if not 0 <= caret <= len(value):
         raise Unavailable("مکان نشانگر مشخص نشد.")
-    a, b = span(value, caret, selected, smart)
+    a, b = span(value, caret, selected)
     if a == b or not value[a:b].strip():
         raise Unavailable("خط یا کادر خالی است.")
     if "\ufffc" in value[a:b] or len(value) + (b-a) > MAX_CHARS:

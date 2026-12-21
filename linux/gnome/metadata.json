@@ -1,9 +1,9 @@
 {
   "uuid": "keyflip@kasra-hmt.github.io",
   "name": "KeyFlip",
-  "description": "Use F10 or Ctrl+F10 with KeyFlip on GNOME Wayland. Requires the KeyFlip Linux app.",
+  "description": "Use F10 or Ctrl+Alt+K with KeyFlip on GNOME Wayland. Requires the KeyFlip Linux app.",
   "url": "https://github.com/kasra-hmt/KeyFlip",
   "settings-schema": "org.gnome.shell.extensions.keyflip",
   "shell-version": ["45", "46", "47", "48", "49", "50"],
-  "version": 1
+  "version": 2
 }
