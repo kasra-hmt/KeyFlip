@@ -63,12 +63,11 @@ internal sealed class Layout {
         if(word.IndexOf('/')>=0&&word.Length>1)return true;
         return word.Length!=0&&(WordBook.Command(word)||Technical.IsMatch(word));
     }
-    bool KeepToken(string token,bool phrase){
+    bool KeepToken(string token){
         if(Literal(token))return true;
         string word=token.Trim(Edges);
         if(word.Length==0)return false;
-        // A single selection remains a direct conversion, including ambiguous words.
-        if(!phrase||word.Length>80)return false;
+        if(word.Length>80)return false;
         var book=WordBook.Instance.Value;
         if(word.Length>=4){
             for(int i=1;i<word.Length;i++){
@@ -79,6 +78,14 @@ internal sealed class Layout {
                 return true;
             }
         }
+        // Preserve likely product names even when several neighboring words need repair.
+        if(word.Length>=4&&(char.IsUpper(word[0])||word.Length>=9||char.IsSurrogate(word[0]))&&
+           Regex.IsMatch(word,@"^[a-zA-Z\uD800-\uDFFF]+$")&&
+           !book.PlausibleSource(Convert(word.ToLowerInvariant(),false),true)&&
+           !book.PlausibleSource(Convert(word,false),true))return true;
+        int quote=word.IndexOfAny(new[]{'\'','’'});
+        if(quote>0&&(word[0]=='I'&&quote==1||book.LikelyEnglish(word.Substring(0,quote))||word.Substring(0,quote).Equals("can",StringComparison.OrdinalIgnoreCase))&&
+           Regex.IsMatch(word.Substring(quote+1),@"^(?:s|ll|re|ve|d|t|m)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant))return true;
         if(!book.LikelyEnglish(word))return false;
         // A leading bracket or semicolon can be a letter on the Persian keyboard.
         if(word!=token&&book.Rank(Convert(token.ToLowerInvariant(),false),true)>0)return false;
@@ -87,11 +94,12 @@ internal sealed class Layout {
     static bool EnglishNeighbor(MatchCollection words,int index){
         if(index<0||index>=words.Count)return false;
         string word=words[index].Value.Trim(Edges);
+        if(word.IndexOfAny(new[]{'\'','’'})>0)return true;
         return word.Length>=2&&word.Length<=80&&WordBook.Instance.Value.LikelyEnglish(word);
     }
     internal string ConvertTyped(string text,bool currentIsFa,bool capsLock,out bool fromFa){
         if(text.IndexOfAny(Selection.Breaks)<0&&!Fence(text))
-            return ConvertLine(text,currentIsFa,capsLock,false,out fromFa);
+            return ConvertLine(text,currentIsFa,capsLock,out fromFa);
         // A selected draft can contain independent languages on adjacent lines.
         var result=new StringBuilder(text.Length);
         fromFa=currentIsFa;
@@ -108,7 +116,7 @@ internal sealed class Layout {
                     result.Append(line);
                 }else{
                     bool direction;
-                    string converted=ConvertLine(line,currentIsFa,capsLock,true,out direction);
+                    string converted=ConvertLine(line,currentIsFa,capsLock,out direction);
                     if(converted!=line)fromFa=direction;
                     result.Append(converted);
                 }
@@ -122,7 +130,7 @@ internal sealed class Layout {
         string s=line.TrimStart();
         return s.StartsWith("```",StringComparison.Ordinal)||s.StartsWith("~~~",StringComparison.Ordinal);
     }
-    bool PersianContext(MatchCollection words,bool phrase){
+    bool PersianContext(MatchCollection words){
         int count=0,persian=0,english=0;
         bool common=false;
         foreach(Match token in words){
@@ -150,7 +158,8 @@ internal sealed class Layout {
                 if(alt=="a"||alt=="I"||alt=="i"||book.LikelyEnglish(alt))english++;
             }
         }
-        if(count==0||(!phrase&&count==1))return false;
+        if(count==0)return false;
+        if(count==1)return persian>0;
         if(count==2&&common)return true;
         // A whole English sentence can contain accidental short Persian words.
         if(english>=2&&english>persian&&persian*2<=count&&english*4>=count*3)return false;
@@ -165,7 +174,7 @@ internal sealed class Layout {
             bool literal=Literal(value);
             if(!literal){
                 if(value.Length<3||value.Length>80||value!=value.ToUpperInvariant()||
-                   value==value.ToLowerInvariant()||KeepToken(value,true))continue;
+                   value==value.ToLowerInvariant()||KeepToken(value))continue;
                 string lower=value.ToLowerInvariant();
                 if(WordBook.Instance.Value.Rank(Convert(lower,false),true)==0)continue;
                 value=lower;
@@ -179,11 +188,10 @@ internal sealed class Layout {
         result.Changes.AddRange(SmartWords.Scan(new string(probe),this).Changes);
         return result.Apply();
     }
-    string ConvertLine(string text,bool currentIsFa,bool capsLock,bool multiline,out bool fromFa){
+    string ConvertLine(string text,bool currentIsFa,bool capsLock,out bool fromFa){
         var keep=new List<Match>();
         var words=Token.Matches(text);
-        bool phrase=multiline||words.Count>1;
-        if(PersianContext(words,phrase)){
+        if(PersianContext(words)){
             fromFa=false;
             return CorrectPhrase(text,words);
         }
@@ -192,7 +200,7 @@ internal sealed class Layout {
             Match token=words[i];
             bool single=(token.Value=="I"||token.Value=="a")&&
                 (EnglishNeighbor(words,i-1)||EnglishNeighbor(words,i+1));
-            if(single||KeepToken(token.Value,phrase))keep.Add(token);
+            if(single||KeepToken(token.Value))keep.Add(token);
             else undecided.Append(token.Value).Append(' ');
         }
         string prose=keep.Count==0?text:undecided.ToString().TrimEnd();
@@ -242,17 +250,23 @@ internal sealed class Layout {
             }
             return Convert(part,reverse);
         };
-        if(multiline&&!repair){
+        if(!repair){
             // A selection may include unrelated headings and table columns. Avoid
             // flipping an entire row without any recognizable destination word.
-            bool evidence=false;
+            int evidence=0,unknown=0;
+            bool standardSpace=false;
             foreach(Match token in Token.Matches(prose)){
                 string candidate=translate(token.Value).Trim(Edges);
-                if(candidate.Length>=2&&candidate.Length<=80&&WordBook.Instance.Value.Rank(candidate,!reverse)>0){
-                    evidence=true;break;
-                }
+                if(Standard&&!reverse&&candidate.IndexOf('\u200c')>0)standardSpace=true;
+                if(candidate.Length>=2&&candidate.Length<=80&&WordBook.Instance.Value.PlausibleSource(candidate,!reverse)){
+                    evidence++;
+                }else unknown++;
             }
-            if(!evidence)return text;
+            if(evidence==0||(!standardSpace&&!reverse&&evidence<=3&&unknown>0)){
+                // Punctuation or an attached emoji can hide a recoverable word.
+                // Keep unrecognized input intact when neither pass has evidence.
+                return CorrectPhrase(text,words);
+            }
         }
         if(keep.Count==0)return translate(text);
         var result=new StringBuilder(text.Length);int index=0;
@@ -278,18 +292,7 @@ internal sealed class Layout {
     }
 }
 internal static class Options {
-    internal static int DisabledKeys {
-        get { using(var k=Registry.CurrentUser.OpenSubKey(Key)) return k==null?0:(k.GetValue("DisabledKeys") as int? ?? 0)&HotWindow.All; }
-        set { using(var k=Registry.CurrentUser.CreateSubKey(Key)) k.SetValue("DisabledKeys",value); }
-    }
-    const string Key=@"Software\KeyFlipFA";
-    internal static string Mode {
-        get { using(var k=Registry.CurrentUser.OpenSubKey(Key)) return k==null?"Auto":k.GetValue("Layout","Auto").ToString(); }
-        set { using(var k=Registry.CurrentUser.CreateSubKey(Key)) k.SetValue("Layout",value); }
-    }
     internal static bool Standard(IntPtr hkl) {
-        string mode=Mode;
-        if(mode!="Auto") return mode=="Standard";
         uint h=unchecked((uint)hkl.ToInt64());
         if((h&0xffff)==0x0429) {
             if((h>>16)==0xf03a || (h>>16)==0x0005) return true;

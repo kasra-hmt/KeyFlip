@@ -30,8 +30,8 @@ internal sealed class Clip : IDisposable {
     [DllImport("ole32.dll")] static extern IntPtr OleDuplicateData(IntPtr h,uint fmt,uint flags);
     [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
     [DllImport("gdi32.dll")] static extern bool DeleteEnhMetaFile(IntPtr h);
-    static Exception Busy(){return new InvalidOperationException("کلیپ‌بورد در دسترس نبود. دوباره F10 را بزن.");}
-    static Exception FormatError(){return new InvalidOperationException("برای حفظ محتوای خاص کلیپ‌بورد، تبدیل متوقف شد. می‌توانی از پنجرهٔ تبدیل دستی استفاده کنی.");}
+    static Exception Busy(){return new InvalidOperationException("کلیپ‌بورد در دسترس نبود. دوباره میان‌بر را بزن.");}
+    static Exception FormatError(){return new InvalidOperationException("برای حفظ محتوای خاص کلیپ‌بورد، تبدیل متوقف شد.");}
     void Open() { for(int i=0;i<24;i++){if(OpenClipboard(Window))return;Thread.Sleep(10);} throw Busy(); }
     static string Name(uint f) {var s=new StringBuilder(256);GetClipboardFormatName(f,s,256);return s.ToString();}
     static bool Bookkeeping(string s) {

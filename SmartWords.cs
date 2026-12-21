@@ -38,7 +38,7 @@ internal sealed class WordBook {
          "git nginx apache2 httpd ufw iptables nft netstat ip ping dig nslookup traceroute "+
          "ls cd pwd chmod chown grep awk sed cat tail head mkdir touch find ps top htop "+
          "docker podman compose kubectl helm ansible terraform npm pip python3 node "+
-         "mysql mariadb postgres postgresql redis openssl powershell winget cmd os cidr vmware vcenter").Split(' '),
+         "mysql mariadb postgres postgresql redis openssl powershell winget cmd os cidr vmware vcenter cli dns wsl rsync").Split(' '),
         StringComparer.OrdinalIgnoreCase);
     internal static bool Command(string s){
         return Tools.Contains(s)||s.Length>3&&s.EndsWith("ctl",StringComparison.OrdinalIgnoreCase)&&Word(s,false);

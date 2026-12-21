@@ -35,13 +35,16 @@ internal static class Win {
         return thread!=0&&GetGUIThreadInfo(thread,ref i)&&i.focus==field&&i.caret==field;
     }
     #if KEYFLIP_TESTS
-    internal static bool FixtureF10;
+    internal static int FixtureTrigger;
     #endif
+    internal static bool TriggerDown(int key){
+        #if KEYFLIP_TESTS
+        if(key==FixtureTrigger)return true;
+        #endif
+        return GetAsyncKeyState(key)<0;
+    }
     internal static bool F10Down {
         get {
-            #if KEYFLIP_TESTS
-            if(FixtureF10)return true;
-            #endif
             return GetAsyncKeyState(0x79)<0;
         }
     }

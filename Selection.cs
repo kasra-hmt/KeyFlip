@@ -13,7 +13,7 @@ internal sealed class Selection {
     internal TextPatternRange Range;
     const int Limit=2000000;
     internal static readonly char[] Breaks={'\r','\n','\v','\u0085','\u2028','\u2029'};
-    internal const string NeedSelection="این برنامه محدودهٔ خط را مشخص نکرد. بخش اشتباه را انتخاب کن و F10 را بزن.";
+    internal const string NeedSelection="این برنامه محدودهٔ خط را مشخص نکرد. بخش اشتباه را انتخاب کن و میان‌بر را بزن.";
     internal static Selection Inspect() {return Inspect(IntPtr.Zero);}
     internal static Selection Inspect(IntPtr nativeField) {
         try{return InspectElement(nativeField==IntPtr.Zero?AutomationElement.FocusedElement:AutomationElement.FromHandle(nativeField));}
@@ -54,7 +54,7 @@ internal sealed class Selection {
                 var r=ranges[0];
                 var readOnly=r.GetAttributeValue(TextPattern.IsReadOnlyAttribute);
                 if(object.Equals(readOnly,true)){
-                    s.Stop="این متن فقط خواندنی است. تبدیل دستی از منوی کنار ساعت در دسترس است.";return s;
+                    s.Stop="این متن فقط خواندنی است.";return s;
                 }
                 s.Range=r;
                 s.Pattern=p;
@@ -139,13 +139,9 @@ internal sealed class Selection {
     }
 }
 internal static class ActionEngine {
-    internal static Task<string> Shortcut(IntPtr w,Target t,int id,Action<string> save=null){
-        if(id==5)return SelectionOnly(w,t,save);
-        return Run(w,t,true,id==4);
-    }
-    internal const string SelectFirst="فقط قسمت اشتباه را انتخاب کن و Ctrl+Alt+J را بزن.";
+    internal const string SelectFirst="فقط قسمت اشتباه را انتخاب کن و میان‌بر را بزن.";
     internal const string PasteManually="نتیجه کپی شد. اگر متن عوض نشده، روی همان انتخاب Ctrl+V بزن.";
-    static async Task<string> SelectionOnly(IntPtr w,Target t,Action<string> save){
+    internal static async Task<string> SelectionOnly(IntPtr w,Target t,Action<string> save){
         if(!t.Same()||t.IsShell())return SelectFirst;
         int a=0,b=0;
         Selection field=null;
@@ -206,20 +202,20 @@ internal static class ActionEngine {
     }
     static int probing;
     static async Task<T> Probe<T>(Func<T> query) {
-        if(Interlocked.CompareExchange(ref probing,1,0)!=0)throw new InvalidOperationException("کادر نوشتن هنوز پاسخ نداده است. دوباره امتحان کن یا از تبدیل دستی استفاده کن.");
+        if(Interlocked.CompareExchange(ref probing,1,0)!=0)throw new InvalidOperationException("کادر نوشتن هنوز پاسخ نداده است. دوباره امتحان کن.");
         var job=Task.Run(()=>{try{return query();}finally{Interlocked.Exchange(ref probing,0);}});
-        if(await Task.WhenAny(job,Task.Delay(3500))!=job)throw new InvalidOperationException("پاسخ کادر نوشتن طول کشید. دوباره امتحان کن یا از تبدیل دستی استفاده کن.");
+        if(await Task.WhenAny(job,Task.Delay(3500))!=job)throw new InvalidOperationException("پاسخ کادر نوشتن طول کشید. دوباره امتحان کن.");
         return await job;
     }
-    internal static async Task<string> Run(IntPtr w,Target t,bool allowClipboard=true,bool waitForK=false) {
+    internal static async Task<string> Run(IntPtr w,Target t,bool allowClipboard=true,int trigger=0) {
         if(!t.Same()||t.IsShell())return "یک کادر نوشتن متن را انتخاب کن.";
         Selection first=null;
-        if(waitForK||Win.F10Down){
+        if(trigger!=0||Win.F10Down){
             int start=0,end=0;
             if(t.Native&&!Win.Range(t.Field,out start,out end))return Selection.NeedSelection;
             // Browser inputs can share one HWND. Pin the focused UIA element before waiting.
             first=t.Native?null:await Probe((Func<Selection>)Selection.Inspect);
-            for(int i=0;Win.Modifiers()||(waitForK&&Win.GetAsyncKeyState(75)<0);i++){
+            for(int i=0;Win.Modifiers()||(trigger!=0&&Win.TriggerDown(trigger));i++){
                 if(!t.Same()||Win.GetAsyncKeyState(1)<0||Win.GetAsyncKeyState(2)<0)return ChatLine.Changed;
                 if(i>=100)return "کلیدهای میان‌بر را رها کن و دوباره امتحان کن.";
                 await Task.Delay(15);
@@ -305,7 +301,7 @@ internal static class ActionEngine {
                     }
                     if(!t.Same())break;
                 }
-                if(string.IsNullOrEmpty(selected))return "متن انتخاب‌شده پیدا نشد. در این برنامه می‌توانی از تبدیل دستی استفاده کنی.";
+                if(string.IsNullOrEmpty(selected))return "متن انتخاب‌شده پیدا نشد.";
             }
             if(nativeAuto && selected.IndexOfAny(Selection.Breaks)>=0)return Selection.NeedSelection;
             var layout=new Layout(Options.Standard(t.HKL));
@@ -315,9 +311,9 @@ internal static class ActionEngine {
             if(!t.Same())return "پنجره عوض شد. متن دست‌نخورده ماند.";
             if(pre.Element!=null) {
                 bool same=await Probe(()=>(caret??pre).Same(inspect()));
-                if(!same)return "انتخاب عوض شد. دوباره F10 را بزن.";
+                if(!same)return "انتخاب عوض شد. دوباره میان‌بر را بزن.";
             }
-            if(!t.Same()||Win.Modifiers())return "انتخاب عوض شد. دوباره F10 را بزن.";
+            if(!t.Same()||Win.Modifiers())return "انتخاب عوض شد. دوباره میان‌بر را بزن.";
             if(t.Native) {
                 int nowA,nowB;
                 if(!Win.Range(t.Field,out nowA,out nowB)||a!=nowA||b!=nowB)return "محدودهٔ انتخاب عوض شد.";

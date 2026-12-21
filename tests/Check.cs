@@ -25,14 +25,14 @@ internal static class Check {
     [DllImport("user32.dll",SetLastError=true)]static extern bool SetThreadDesktop(IntPtr h);
     [DllImport("user32.dll",EntryPoint="GetUserObjectInformationW")]static extern bool ObjectFlags(IntPtr h,int index,[Out] int[] flags,uint bytes,out uint needed);
     [DllImport("user32.dll")]static extern int CountClipboardFormats();
-    [DllImport("user32.dll")]static extern bool OpenClipboard(IntPtr w);
+    [DllImport("user32.dll",SetLastError=true)]static extern bool OpenClipboard(IntPtr w);
     [DllImport("user32.dll")]static extern bool CloseClipboard();
     [DllImport("user32.dll")]static extern uint EnumClipboardFormats(uint f);
     [DllImport("user32.dll")]static extern IntPtr GetClipboardData(uint f);
     [DllImport("kernel32.dll")]static extern UIntPtr GlobalSize(IntPtr h);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetClipboardFormatName(uint f,StringBuilder s,int n);
     static bool EmptyTestClipboard(){
-        if(!OpenClipboard(IntPtr.Zero))return false;
+        if(!OpenClipboard(IntPtr.Zero)){Console.WriteLine("Cannot open isolated clipboard: "+Marshal.GetLastWin32Error());return false;}
         try{uint f=0;while((f=EnumClipboardFormats(f))!=0){var b=new StringBuilder(160);GetClipboardFormatName(f,b,160);if(b.ToString()!="DataObject" && b.ToString()!="Ole Private Data")return false;}return true;}finally{CloseClipboard();}
     }
     [DllImport("user32.dll")]static extern IntPtr GetProcessWindowStation();
@@ -94,7 +94,7 @@ internal static class Check {
             Eq("hello sghl",m.Convert("hello سلام",true),"existing Latin letters preserved");
             Eq("آژ؟",m.Convert("HC?",false),"Shift");
             bool reverse;
-            Eq("آژ؟",m.ConvertTyped("HC?",false,false,out reverse),"intentional Shift without Caps Lock");
+            Eq("HC?",m.ConvertTyped("HC?",false,false,out reverse),"ambiguous acronym needs evidence");
             Eq("که",m.ConvertTyped(";I",false,true,out reverse),"Caps Lock on a short selection");
             Eq("سلام آب",m.ConvertTyped("SGHL hF",false,true,out reverse),"Shift pressed while Caps Lock is on");
             Eq("سلام",m.ConvertTyped("SGHL",false,false,out reverse),"Caps Lock released before conversion");
@@ -102,7 +102,7 @@ internal static class Check {
             Eq("True",reverse.ToString(),"destination English");
             Eq(PersianResult,m.ConvertTyped(PersianDraft,true,false,out reverse),"Persian sentence with one English word");
             Eq("False",reverse.ToString(),"continue a Persian sentence in Persian");
-            Eq(PersianResult,m.ConvertTyped(PersianResult,false,true,out reverse),"repeat F10 preserves corrected sentence");
+            Eq(PersianResult,m.ConvertTyped(PersianResult,false,true,out reverse),"repeat shortcut preserves corrected sentence");
             Eq(PersianResult,m.ConvertTyped(m.Convert(PersianDraft,true),false,false,out reverse),"recover earlier whole-line conversion");
             Eq("سلام notes، خوبی؟",m.ConvertTyped("سلام دخفثس، خوبی؟",false,false,out reverse),"Persian punctuation");
             Eq("سلام خوب هستی و API",m.ConvertTyped("سلام O,F ISJD و API",true,true,out reverse),"Caps Lock in Persian context");
@@ -156,7 +156,12 @@ internal static class Check {
             Eq("systemctl status hello",m.ConvertTyped("systemctl status اثممخ",false,false,out reverse),"command does not bias direction");
             Eq("True",reverse.ToString(),"mixed command leaves English active");
             Eq("سلام خوب هستی",m.ConvertTyped("sghl o,f isjd",false,false,out reverse),"Persian punctuation keys");
-            Eq("سخمخ",m.ConvertTyped("solo",false,false,out reverse),"direct single-word conversion");
+            foreach(string valid in new[]{"solo","سلام","hello","notes","بعد","سلام؟","Uptime OK","Use the GitHub CLI.","I've just arrived."})
+                Eq(valid,m.ConvertTyped(valid,false,false,out reverse),"valid text unchanged");
+            Eq("سلام Dockerfile خوب هستی دنیا",m.ConvertTyped("sghl Dockerfile o,f isjd nkdh",false,false,out reverse),"name amid several wrong words");
+            Eq("سلام CLI",m.ConvertTyped("sghl CLI",false,false,out reverse),"unknown acronym");
+            Eq("سلام🙂",m.ConvertTyped("sghl🙂",false,false,out reverse),"emoji");
+            Eq("وقت دارید به این موضوع رسیدگی کنید",m.ConvertTyped(",rj nhvdn fi hdk l,q,u vsdn'd ;kdn",false,false,out reverse),"apostrophe as Persian letter");
             string question=(std?"ms":@"\s")+" ]vh lk systemctl status ldckl kldhvi ][,vd ]; ;kl";
             const string answer="پس چرا من systemctl status میزنم نمیاره چجوری چک کنم";
             Eq(answer,m.ConvertTyped(question,false,false,out reverse),"technical question");
@@ -337,18 +342,16 @@ internal static class Check {
         }
     }
     static void RegistrationChecks() {
-        using(var registered=new HotWindow(false)){
-            registered.Disabled=HotWindow.All^16;registered.RefreshKeys();
-            Eq("16",registered.Active.ToString(),"backup can register independently");
-            registered.Disabled=HotWindow.All;registered.RefreshKeys();
-            Eq("0",registered.Active.ToString(),"alternative released");
-            using(var other=new HotWindow(false)){
-                other.Disabled=HotWindow.All^16;other.RefreshKeys();
-                registered.Disabled=HotWindow.All^16;registered.RefreshKeys();
-                Eq("0",registered.Active.ToString(),"respect other owner");
-            }
-            registered.RefreshKeys();
-            Eq("16",registered.Active.ToString(),"retry when available");
+        using(var registered=new HotWindow())
+        using(var second=new HotWindow())
+        using(var third=new HotWindow()){
+            Eq("Ctrl + Alt + K",registered.Shortcut,"preferred chord");
+            Eq("Ctrl + Alt + J",second.Shortcut,"only fallback when K taken");
+            Eq("",third.Shortcut,"respect both owners");
+            registered.Release();third.Register();
+            Eq("Ctrl + Alt + K",third.Shortcut,"retry after release");
+            second.Register();
+            Eq("Ctrl + Alt + J",second.Shortcut,"stable fallback for this session");
         }
     }
     static void WindowsChecks() {
@@ -358,10 +361,11 @@ internal static class Check {
             Eq("6/10",a+"/"+b,"real EDIT selection");
             Win.Replace(field.Handle,new Layout(false).Convert(field.SelectedText,false));Eq("first سلام last",field.Text,"native selected-only replacement");
             field.Undo();Eq("first sghl last",field.Text,"native undo");
-            int hits=0;h.Pressed+=()=>hits++;PostMessage(h.Handle,0x312,(IntPtr)1,IntPtr.Zero);Application.DoEvents();Eq("1",hits.ToString(),"F10 message route");
-            PostMessage(h.Handle,0x312,(IntPtr)4,IntPtr.Zero);Application.DoEvents();Eq("2",hits.ToString(),"Ctrl+Alt+K message route");
-            PostMessage(h.Handle,0x312,(IntPtr)2,IntPtr.Zero);Application.DoEvents();Eq("2",hits.ToString(),"smart key stays separate");
-            PostMessage(h.Handle,0x312,(IntPtr)5,IntPtr.Zero);Application.DoEvents();Eq("3",hits.ToString(),"selection-only shortcut reaches direct converter");
+            int hits=0;h.Pressed+=()=>hits++;
+            foreach(int id in new[]{1,2,3,4,5})PostMessage(h.Handle,0x312,(IntPtr)id,IntPtr.Zero);
+            Application.DoEvents();Eq("0",hits.ToString(),"legacy messages ignored");
+            foreach(int key in "KJ")PostMessage(h.Handle,0x312,(IntPtr)key,IntPtr.Zero);
+            Application.DoEvents();Eq("2",hits.ToString(),"both candidates run automatic correction");
             var d=new DataObject();d.SetData(DataFormats.UnicodeText,"previous");d.SetData(DataFormats.Rtf,"{\\rtf1 previous}");Clipboard.SetDataObject(d,true);
             using(var clip=new Clip(h.Handle)){uint? own=null;clip.Publish("سلام",clip.Baseline,ref own);Eq("سلام",Clipboard.GetText(),"clipboard transfer");clip.Restore(own.Value);Eq("previous",Clipboard.GetText(),"restore text");Eq("{\\rtf1 previous}",(string)Clipboard.GetData(DataFormats.Rtf),"restore RTF");}
             using(var clip=new Clip(h.Handle)){uint? own=null;clip.Publish("temp",clip.Baseline,ref own);Clipboard.SetText("new copy");clip.Restore(own.Value);Eq("new copy",Clipboard.GetText(),"respect newer copy");}
@@ -376,7 +380,7 @@ internal static class Check {
                         string msg=await ActionEngine.Run(h.Handle,t);
                         Eq("",msg??"","full handler status");Eq("first سلام last",field.Text,"full selected edit");
                         field.Select(6,4);msg=await ActionEngine.Run(h.Handle,new Target());
-                        Eq("",msg??"","reverse handler status");Eq("first sghl last",field.Text,"full reverse");
+                        Eq("",msg??"","reverse handler status");Eq("first سلام last",field.Text,"preserve recognized word");
                         field.Text="before\r\nsghl\r\nafter";field.Select(9,0);msg=await ActionEngine.Run(h.Handle,new Target());Eq("before\r\nسلام\r\nafter",field.Text,"no selection converts line");Eq("",msg??"","line status");
                     }catch(Exception ex){Console.WriteLine(ex);fail++;}
                     finally{form.Close();}
@@ -386,31 +390,31 @@ internal static class Check {
         }
     }
     static async Task HeldKeyChecks(HotWindow h,TextBox field){
-        foreach(bool moved in new[]{true,false}){
+        foreach(int key in "KJ")foreach(bool moved in new[]{true,false}){
             field.Text="first sghl last";
             field.Select(6,4);
-            Win.FixtureF10=true;
+            Win.FixtureTrigger=key;
             Task<string> pending;
             try{
-                pending=ActionEngine.Shortcut(h.Handle,new Target(field),1);
+                pending=ActionEngine.Run(h.Handle,new Target(field),true,Win.FixtureTrigger);
                 await Task.Delay(75);
-                Eq("False",pending.IsCompleted.ToString(),"wait for F10 release");
-                Eq("first sghl last",field.Text,"no edit on held F10");
-                Eq("sghl",field.SelectedText,"no temporary selection on held F10");
+                Eq("False",pending.IsCompleted.ToString(),"wait for shortcut release");
+                Eq("first sghl last",field.Text,"no edit on held shortcut");
+                Eq("sghl",field.SelectedText,"no temporary selection on held shortcut");
                 if(moved)field.Select(0,5);
-            }finally{Win.FixtureF10=false;}
+            }finally{Win.FixtureTrigger=0;}
             string message=await pending;
             Eq(moved?ChatLine.Changed:"",message??"","guard moved selection");
             Eq(moved?"first sghl last":"first سلام last",field.Text,"hold and release");
         }
-        Win.FixtureF10=true;
+        Win.FixtureTrigger='K';
         try{
             field.Text="sghl";field.Select(4,0);
-            string message=await ActionEngine.Shortcut(h.Handle,new Target(field),1);
+            string message=await ActionEngine.Run(h.Handle,new Target(field),true,Win.FixtureTrigger);
             Eq("True",(!string.IsNullOrEmpty(message)).ToString(),"held key times out");
             Eq("sghl",field.Text,"timeout preserves text");
             Eq("",field.SelectedText,"timeout leaves caret collapsed");
-        }finally{Win.FixtureF10=false;}
+        }finally{Win.FixtureTrigger=0;}
     }
     static async Task BackupChecks(HotWindow h,TextBox field){
         string before=new string('x',3200)+"\r\nمتن درست ",after=" بقیه درست است\r\nkeep this";
@@ -418,27 +422,27 @@ internal static class Check {
         Action<string> save=s=>saved=s;
         var target=new Target(field);
         field.Text="keep sghl unchanged";field.Select(6,0);
-        await ActionEngine.Shortcut(h.Handle,target,5,save);
+        await ActionEngine.SelectionOnly(h.Handle,target,save);
         Eq("keep sghl unchanged",field.Text,"backup must never fall back to a line");
         Eq("previous",saved,"no result without selection");
         string[] from={"اثممخ","sghl o,f isjd","sghl\r\nnkdh","SGHL O,F ISJD","sghl systemctl status o,f",PersianDraft},
                  to={"hello","سلام خوب هستی","سلام\r\nدنیا","سلام خوب هستی","سلام systemctl status خوب",PersianResult};
         for(int i=0;i<from.Length;i++){
             field.Text=before+from[i]+after;field.Select(before.Length,from[i].Length);
-            Eq("",await ActionEngine.Shortcut(h.Handle,target,5,save)??"","backup status");
+            Eq("",await ActionEngine.SelectionOnly(h.Handle,target,save)??"","backup status");
             Eq("True",(field.Text==before+to[i]+after).ToString(),"replace just selected fragment");
             Eq(to[i],saved,"result retained for manual paste");
             field.Undo();
             Eq("True",(field.Text==before+from[i]+after).ToString(),"one undo restores only this edit");
         }
         field.Text="abc sghl def";field.Select(4,4);
-        await ActionEngine.Shortcut(h.Handle,target,5,s=>{throw new InvalidOperationException("clipboard unavailable");});
+        await ActionEngine.SelectionOnly(h.Handle,target,s=>{throw new InvalidOperationException("clipboard unavailable");});
         Eq("abc سلام def",field.Text,"native selection can be replaced when clipboard is unavailable");
         field.Text="abc sghl def";field.Select(4,4);
-        await ActionEngine.Shortcut(h.Handle,target,5,s=>field.Select(0,3));
+        await ActionEngine.SelectionOnly(h.Handle,target,s=>field.Select(0,3));
         Eq("abc sghl def",field.Text,"do not write to a moved selection");
         field.Text="keep sghl unchanged";field.Select(5,4);field.ReadOnly=true;saved="untouched";
-        await ActionEngine.Shortcut(h.Handle,target,5,save);
+        await ActionEngine.SelectionOnly(h.Handle,target,save);
         Eq("keep sghl unchanged",field.Text,"respect read-only field");
         Eq("untouched",saved,"no result for read-only edit");
         field.ReadOnly=false;
@@ -505,7 +509,7 @@ internal static class Check {
                 h.Pressed+=async ()=>{
                     var target=fixture?new Target(edit):new Target();
                     if(!target.Same()||target.Field!=edit.Handle){done.TrySetResult("Test window does not have focus");return;}
-                    try{done.TrySetResult(await ActionEngine.Run(h.Handle,target,false,h.LastId==4));}catch(Exception ex){done.TrySetResult(ex.ToString());}
+                    try{done.TrySetResult(await ActionEngine.Run(h.Handle,target,false,h.Trigger));}catch(Exception ex){done.TrySetResult(ex.ToString());}
                 };
                 form.Shown+=(s,e)=>form.BeginInvoke((Action)(async ()=>{
                     try{
@@ -520,24 +524,24 @@ internal static class Check {
                                 edit.Text="before\r\n"+source+"\r\nafter";
                                 edit.Select(8,select?source.Length:0);
                                 done=new TaskCompletionSource<string>();
-                                PostMessage(h.Handle,0x312,(IntPtr)1,IntPtr.Zero);
+                                PostMessage(h.Handle,0x312,(IntPtr)'K',IntPtr.Zero);
                                 if(await Task.WhenAny(done.Task,Task.Delay(4000))!=done.Task){fail++;return;}
-                                Eq("",await done.Task??"","technical F10 response");
-                                Eq("before\r\n"+result+"\r\nafter",edit.Text,"F10 selection="+select);
+                                Eq("",await done.Task??"","technical shortcut response");
+                                Eq("before\r\n"+result+"\r\nafter",edit.Text,"shortcut selection="+select);
                                 if(source!=result)edit.Undo();
-                                Eq("before\r\n"+source+"\r\nafter",edit.Text,"undo or repeated F10");
+                                Eq("before\r\n"+source+"\r\nafter",edit.Text,"undo or repeated shortcut");
                             }
                         }
                         string wrapped=string.Join(" ",new string[]{"sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl","sghl"});
                         string[] inputs={"first sghl last","first سلام last","one\r\nsghl\r\nthree","one\r\nاثممخ\r\nthree","sghl\r\nnext","prev\r\nsghl","prev\r\n\r\nnext","prev\r\n","", "pre\r\n"+wrapped+"\r\npost","AA sghl\r\nnkdh BB","solo"};
-                        string[] outputs={"first سلام last","first sghl last","one\r\nسلام\r\nthree","one\r\nhello\r\nthree","سلام\r\nnext","prev\r\nسلام","prev\r\n\r\nnext","prev\r\n","","pre\r\n"+wrapped.Replace("sghl","سلام")+"\r\npost","AA سلام\r\nدنیا BB","سخمخ"};
+                        string[] outputs={"first سلام last","first سلام last","one\r\nسلام\r\nthree","one\r\nhello\r\nthree","سلام\r\nnext","prev\r\nسلام","prev\r\n\r\nnext","prev\r\n","","pre\r\n"+wrapped.Replace("sghl","سلام")+"\r\npost","AA سلام\r\nدنیا BB","solo"};
                         int[] offsets={6,6,7,5,4,10,6,6,0,31,3,2},lens={4,4,0,0,0,0,0,0,0,0,10,0};
                         edit.Width=125;edit.WordWrap=true;
                         for(int i=0;i<inputs.Length;i++){
                             if(!fixture&&Win.GetForegroundWindow()!=form.Handle){Console.WriteLine("Test window lost focus. Aborted.");fail++;break;}
                             edit.Multiline=i!=inputs.Length-1;edit.Text=inputs[i];edit.Focus();
                             edit.Select(offsets[i],lens[i]); done=new TaskCompletionSource<string>();
-                            PostMessage(h.Handle,0x312,(IntPtr)(i%2==0?1:4),IntPtr.Zero);
+                            PostMessage(h.Handle,0x312,(IntPtr)(i%2==0?'K':'J'),IntPtr.Zero);
                             if(await Task.WhenAny(done.Task,Task.Delay(4000))!=done.Task){Console.WriteLine("Timeout in handler");fail++;break;}
                             string msg=await done.Task;
                             Eq("",msg??"","handler response "+i);
@@ -553,9 +557,33 @@ internal static class Check {
         if(args.Length==1&&args[0]=="--alternate-registration"){
             RegistrationChecks();Console.WriteLine(count+" registration checks; "+fail+" failures.");return fail==0?0:1;
         }
+        if(args.Length==1&&args[0]=="--tray-preview")return Isolate("--tray-child");
+        if(args.Length==1&&args[0]=="--tray-child"){
+            var flags=new int[3];uint needed;
+            if(!ObjectFlags(GetProcessWindowStation(),1,flags,12,out needed)||(flags[2]&1)!=0)return 2;
+            Application.EnableVisualStyles();
+            foreach(float scale in new[]{1f,1.5f}){
+                using(var menu=Tray.CreateMenu(scale)){
+                    ((TrayRow)menu.Items[0]).Shortcut="Ctrl + Alt + K";
+                    ((TrayRow)menu.Items[1]).Checked=true;
+                    menu.Show(0,0);Application.DoEvents();
+                    using(var image=new System.Drawing.Bitmap(menu.Width,menu.Height)){
+                        menu.DrawToBitmap(image,menu.ClientRectangle);
+                        image.Save(Path.Combine(Path.GetTempPath(),"KeyFlip-menu-"+(int)(scale*100)+".png"),System.Drawing.Imaging.ImageFormat.Png);
+                    }
+                    Console.WriteLine("Menu "+menu.Size+" items="+menu.Items.Count);
+                    foreach(ToolStripItem row in menu.Items){
+                        Console.WriteLine(row.Bounds);
+                        if(!menu.ClientRectangle.Contains(row.Bounds))fail++;
+                    }
+                    menu.Close();
+                }
+            }
+            return fail==0?0:1;
+        }
         if(args.Length>0 && args[0]=="--hotkey"){using(var h=new HotWindow()){
-            Console.WriteLine("Registered mask "+h.Active+" / disabled "+h.Disabled);
-            return (h.Active|h.Disabled)==HotWindow.All?0:1;
+            Console.WriteLine("Registered "+h.Shortcut);
+            return h.Key==0?1:0;
         }}
         if(args.Length>0 && args[0]=="--windows")return Isolate();
         if(args.Length>0 && args[0]=="--child") {

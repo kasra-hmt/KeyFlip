@@ -5,7 +5,7 @@ using System.Windows.Automation.Text;
 
 namespace KeyFlip {
 internal sealed class SmartDraft {
-    internal const string Changed="متن یا کادر نوشتن از زمان بررسی تغییر کرده است. دوباره Ctrl+F10 را بزن.";
+    internal const string Changed="متن یا کادر نوشتن از زمان بررسی تغییر کرده است. دوباره میان‌بر را بزن.";
     internal string Source;
     internal bool Whole;
     Target target;IntPtr window;Selection initial;
@@ -21,7 +21,7 @@ internal sealed class SmartDraft {
         while(i>0&&map[i-1]==pos)i--;return i;
     }
     static async Task<T> ReadUI<T>(Func<T> f){
-        var job=Task.Run(f);if(await Task.WhenAny(job,Task.Delay(3000))!=job)throw new InvalidOperationException("کادر نوشتن پاسخ نداد. از «آزمایش اصلاح هوشمند» کنار ساعت استفاده کن.");
+        var job=Task.Run(f);if(await Task.WhenAny(job,Task.Delay(3000))!=job)throw new InvalidOperationException("کادر نوشتن پاسخ نداد.");
         return await job;
     }
     static async Task Ready(Target t){
@@ -40,7 +40,7 @@ internal sealed class SmartDraft {
         }else{
             var s=await ReadUI((Func<Selection>)Selection.Inspect);d.initial=s;
             if(s.Stop!=null)throw new InvalidOperationException(s.Stop);
-            if(!t.Same()||s.Element==null||!s.EditableFocus&&(s.BrowserProvider||t.Chromium()||!s.CanAutoLine||s.Collapsed||s.Range==null))throw new InvalidOperationException("فقط متن داخل کادر نوشتن قابل بررسی است. می‌توانی از «آزمایش اصلاح هوشمند» هم استفاده کنی.");
+            if(!t.Same()||s.Element==null||!s.EditableFocus&&(s.BrowserProvider||t.Chromium()||!s.CanAutoLine||s.Collapsed||s.Range==null))throw new InvalidOperationException("فقط متن داخل کادر نوشتن قابل بررسی است.");
             using(var port=new WindowsChat(w,t,s)){
                 string text=await port.ReadExact();
                 if(text==null)throw new InvalidOperationException("خواندن پیش‌نویس ممکن نشد. از پنجرهٔ آزمایش کنار ساعت استفاده کن.");
@@ -58,7 +58,7 @@ internal sealed class SmartDraft {
             }
         }
         if(d.Source==null||!t.Same())throw new InvalidOperationException(Changed);
-        if(d.Source.Length>300000)throw new InvalidOperationException("این متن بزرگ است. بخشی از آن را انتخاب کن و دوباره Ctrl+F10 را بزن.");
+        if(d.Source.Length>300000)throw new InvalidOperationException("این متن بزرگ است. بخشی از آن را انتخاب کن و دوباره میان‌بر را بزن.");
         if(d.Source.IndexOf('\uFFFC')>=0&&!t.Native)throw new InvalidOperationException("انتخاب شامل یک شیء یا پیوست است. فقط بخش متنی را انتخاب کن.");
         return d;
     }

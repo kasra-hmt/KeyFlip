@@ -22,7 +22,7 @@ internal static class ChatLine {
         if(Canonical(await box.Read())!=Canonical(source))return Changed;
         return await ConvertSelection(box,source,map,fa);
     }
-    internal const string Changed="انتخاب کادر چت عوض شد. نشانگر را روی خط بگذار و دوباره F10 را بزن.";
+    internal const string Changed="انتخاب کادر چت عوض شد. نشانگر را روی خط بگذار و دوباره میان‌بر را بزن.";
     static bool Single(string s){return s!=null&&s.IndexOfAny(Selection.Breaks)<0;}
     static async Task<string> Visual(IChatBox box){
         await box.Key(ChatKey.Home);await box.Key(ChatKey.ShiftEnd);return await box.Read();
@@ -219,7 +219,7 @@ internal sealed class WindowsChat:IChatBox,IDisposable {
         }
         if(!target.Same()||Win.Modifiers())return ChatLine.Changed;
         if(clip==null){
-            if(!Win.TypePlain(value))return "کلیپ‌بورد در دسترس نبود. از تبدیل دستی کنار ساعت استفاده کن.";
+            if(!Win.TypePlain(value))return "کلیپ‌بورد در دسترس نبود.";
             return await KeyboardLanguage.AfterPaste(target,field,reverse,standard)??"تبدیل انجام شد. کلیپ‌بورد در دسترس نبود.";
         }
         clip.Publish(value,owned??clip.Baseline,ref owned);
