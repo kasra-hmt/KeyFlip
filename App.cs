@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 [assembly:AssemblyTitle("KeyFlip")]
 [assembly:AssemblyProduct("KeyFlip")]
 [assembly:AssemblyDescription("Persian and US English keyboard layout converter for a selection or current line")]
-[assembly:AssemblyVersion("1.4.10.0")]
+[assembly:AssemblyVersion("1.4.11.0")]
 
 namespace KeyFlip {
 internal static class Program {
@@ -40,10 +40,13 @@ internal static class Program {
 }
 internal sealed class HotWindow:NativeWindow,IDisposable {
     internal event Action Pressed;
-    const uint ControlAltNoRepeat=0x4003;
-    internal int Key {get; private set;}
+    internal const int Primary=(int)Keys.F10, Backup=(int)Keys.K;
+    internal const string BothLabel="F10    /    Ctrl + Alt + K";
+    const uint NoRepeat=0x4000, ControlAlt=3;
+    bool primary,backup;
+    internal bool Complete {get{return primary&&backup;}}
     internal int Trigger {get; private set;}
-    internal string Shortcut {get{return Key==0?"":"Ctrl + Alt + "+(char)Key;}}
+    internal string Shortcut {get{return Complete?BothLabel:primary?"F10":backup?"Ctrl + Alt + K":"";}}
     readonly bool fixture;
     internal HotWindow(bool register=true) {
         CreateHandle(new CreateParams{Caption="KeyFlip Hotkey",Parent=new IntPtr(-3)});
@@ -51,19 +54,19 @@ internal sealed class HotWindow:NativeWindow,IDisposable {
         if(register)Register();
     }
     internal void Register(){
-        if(Key!=0)return;
-        // Only one system shortcut at a time. Both candidates run the same operation.
-        foreach(char key in "KJ"){
-            if(Win.RegisterHotKey(Handle,key,ControlAltNoRepeat,key)){Key=key;return;}
-        }
+        // Retry each binding independently so the other keeps working during a conflict.
+        if(!primary)primary=Win.RegisterHotKey(Handle,Primary,NoRepeat,Primary);
+        if(!backup)backup=Win.RegisterHotKey(Handle,Backup,NoRepeat|ControlAlt,Backup);
     }
     internal void Release(){
-        if(Key!=0&&Win.UnregisterHotKey(Handle,Key))Key=0;
+        if(primary&&Win.UnregisterHotKey(Handle,Primary))primary=false;
+        if(backup&&Win.UnregisterHotKey(Handle,Backup))backup=false;
     }
     protected override void WndProc(ref Message m){
         if(m.Msg==0x312){
             int id=m.WParam.ToInt32();
-            if((id=='K'||id=='J')&&(fixture||id==Key)&&Pressed!=null){Trigger=id;Pressed();}
+            bool active=id==Primary?(primary||fixture):id==Backup&&(backup||fixture);
+            if(active&&Pressed!=null){Trigger=id;Pressed();}
             return;
         }
         base.WndProc(ref m);
@@ -152,13 +155,13 @@ internal sealed class Tray:ApplicationContext {
         icon=new NotifyIcon{Icon=art??SystemIcons.Application,ContextMenuStrip=menu,Visible=true};
         icon.MouseClick+=(s,e)=>{if(e.Button==MouseButtons.Left&&!installing)menu.Show(Cursor.Position,ToolStripDropDownDirection.AboveLeft);};
         UpdateKeys();
-        retry.Tick+=(s,e)=>{if(!installing&&win.Key==0)UpdateKeys();};retry.Start();
-        if(updated||win.Key!='K')Tip(icon.Text);
+        retry.Tick+=(s,e)=>{if(!installing&&!win.Complete)UpdateKeys();};retry.Start();
+        if(updated||!win.Complete)Tip(icon.Text);
     }
     void UpdateKeys(){
         win.Register();
         header.Shortcut=win.Shortcut;
-        header.AccessibleName=icon.Text="KeyFlip "+Program.Version.ToString(3)+"  |  "+(win.Key==0?"میان‌بر آزاد نیست":win.Shortcut);
+        header.AccessibleName=icon.Text="KeyFlip "+Program.Version.ToString(3)+"  |  "+(win.Shortcut.Length==0?"میان‌بر آزاد نیست":win.Shortcut);
         header.Invalidate();
     }
     bool ReadyToUpdate(){

@@ -2,13 +2,13 @@
 
 Fix text typed with the wrong Persian or English keyboard layout. Select a fragment or put the caret on the line to correct.
 
-**Windows preview 1.4.10** uses one shortcut, **Ctrl+Alt+K**. Release the keys to apply the correction. If another application has reserved that shortcut, KeyFlip uses **Ctrl+Alt+J** for the same action. Click the tray icon to see the active binding. If both are busy it retries every 15 seconds. The preview leaves F10 free and replaces the separate review, conversion and selection modes with automatic detection.
+**Windows preview 1.4.11** uses **F10** as the primary shortcut and **Ctrl+Alt+K** as a backup. Both are active together and run the same automatic correction. Release the keys to apply it. Click the tray icon to see the available shortcuts. If one is busy, KeyFlip keeps the other active and retries the unavailable shortcut every 15 seconds.
 
 **Stable 1.4.9** on Windows, macOS and Linux uses **F10** for direct conversion and **Ctrl+F10** for review. [Stable instructions](https://github.com/kasra-hmt/KeyFlip/blob/v1.4.9/README.md).
 
 | Platform | Download | Setup |
 |---|---|---|
-| Windows 10 and 11 · Preview | [KeyFlip.exe](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.10/KeyFlip.exe) | [Windows](Readme-fa.txt) |
+| Windows 10 and 11 · Preview | [KeyFlip.exe](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.11/KeyFlip.exe) | [Windows](Readme-fa.txt) |
 | Windows 10 and 11 · Stable | [KeyFlip.exe](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.9/KeyFlip.exe) | [Windows](https://github.com/kasra-hmt/KeyFlip/blob/v1.4.9/Readme-fa.txt) |
 | macOS 13+ · Apple silicon and Intel | [KeyFlip.app in ZIP](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.9/KeyFlip-macOS-1.4.9.zip) | [macOS](macos/README.md) |
 | Ubuntu and Debian | [Debian package](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.4.9/keyflip_1.4.9-1_all.deb) | [X11 and Wayland](linux/README.md) |
@@ -16,7 +16,7 @@ Fix text typed with the wrong Persian or English keyboard layout. Select a fragm
 
 The Windows executable is unsigned and may trigger Microsoft SmartScreen. The Mac build is ad hoc signed and has not been notarized by Apple. The GNOME Wayland extension is experimental. [Download the 1.4.9 packages and checksums](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.9).
 
-[Preview notes and checksums](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.10). The preview is a manual download. The built-in updater installs stable versions only.
+[Preview notes and checksums](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.11). The preview is a manual download. The built-in updater installs stable versions only.
 
 Try the Windows preview on «فایل دخفثس رو پیدا کن» to get «فایل notes رو پیدا کن». A selection can span several lines. Detection is offline and heuristic. Names and ambiguous words may be missed or changed. Use the editor's Undo command where supported. Running the shortcut again checks the new text.
 
@@ -48,11 +48,11 @@ The check contacts GitHub only on request. It sends no draft or clipboard text. 
 
 ### نصب در ویندوز
 
-در [نسخهٔ آزمایشی ویندوز](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.10) فایل <bdi>KeyFlip.exe</bdi> را بگیر. اگر نسخهٔ دیگری باز است ابتدا از آیکن کنار ساعت خارج شو. برنامهٔ جدید را اجرا کن و برای دیدن میان‌بر فعال روی آیکن کلیک کن.
+در [نسخهٔ آزمایشی ویندوز](https://github.com/kasra-hmt/KeyFlip/releases/tag/v1.4.11) فایل <bdi>KeyFlip.exe</bdi> را بگیر. اگر نسخهٔ دیگری باز است ابتدا از آیکن کنار ساعت خارج شو. برنامهٔ جدید را اجرا کن و برای دیدن میان‌بر فعال روی آیکن کلیک کن.
 
 ### میان‌برها
 
-- ویندوز آزمایشی ۱٫۴٫۱۰ با <bdi>Ctrl+Alt+K</bdi> متن انتخاب‌شده یا خط جاری را خودکار بررسی می‌کند. کلیدها را رها کن تا اصلاح انجام شود. اگر میان‌بر اشغال باشد، برنامه از <bdi>Ctrl+Alt+J</bdi> برای همان کار استفاده می‌کند.
+- در نسخهٔ آزمایشی ۱٫۴٫۱۱ ویندوز، <bdi>F10</bdi> کلید اصلی و <bdi>Ctrl+Alt+K</bdi> میان‌بر جایگزین است. هر دو هم‌زمان فعال‌اند و با رها کردن کلیدها همان اصلاح خودکار را روی متن انتخاب‌شده یا خط جاری انجام می‌دهند. اگر یکی از میان‌برها در اختیار برنامهٔ دیگری باشد، دیگری همچنان کار می‌کند.
 - در نسخهٔ پایدار ۱٫۴٫۹ ویندوز، مک و لینوکس <bdi>F10</bdi> تبدیل را انجام می‌دهد و <bdi>Ctrl+F10</bdi> پنجرهٔ بازبینی را باز می‌کند.
 
 برای چند خط، محدوده را انتخاب کن. «فایل دخفثس رو پیدا کن» به «فایل notes رو پیدا کن» تبدیل می‌شود. تشخیص محلی است و ممکن است در نام‌های خاص و مخفف‌ها اشتباه کند. برای بازگرداندن ویرایش از Undo در همان برنامه استفاده کن.
@@ -98,7 +98,7 @@ Run these commands from the repository root in Windows PowerShell with .NET Fram
 
 The optional `tests\Check.exe --update-live` check downloads and verifies the public Windows release in memory without installing it. To publish an update, build `KeyFlip.exe` with assembly version `X.Y.Z.0` and attach it to a stable `vX.Y.Z` release in this repository. Keep the restart handshake compatible with earlier updaters.
 
-The output is `KeyFlip.exe`. To try the shortcuts, run it once, open [the sample](KeyFlip-Sample.txt) in a text editor, select a few lines and press **Ctrl+Alt+K**. Run `tests\Check.exe --tray-preview` to render the menu in an isolated window station at 100% and 150%.
+The output is `KeyFlip.exe`. To try the shortcuts, run it once, open [the sample](KeyFlip-Sample.txt) in a text editor, select a few lines and press **F10** or **Ctrl+Alt+K**. Run `tests\Check.exe --tray-preview` to render the menu in an isolated window station at 100% and 150%.
 
 With Node.js 22+ and Chrome installed at the path in `tests/Chromium.cjs`, run `node tests/Chromium.cjs` after building the tests. This uses a separate headless browser profile and synthetic text. It checks editable HTML, textarea, search and combo boxes. It verifies selection and neighboring text and checks for Enter and context-menu events. The bridge exercises the conversion and editor navigation logic without a physical keyboard or a signed-in chat session.
 

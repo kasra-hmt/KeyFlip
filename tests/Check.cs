@@ -342,16 +342,23 @@ internal static class Check {
         }
     }
     static void RegistrationChecks() {
-        using(var registered=new HotWindow())
-        using(var second=new HotWindow())
-        using(var third=new HotWindow()){
-            Eq("Ctrl + Alt + K",registered.Shortcut,"preferred chord");
-            Eq("Ctrl + Alt + J",second.Shortcut,"only fallback when K taken");
-            Eq("",third.Shortcut,"respect both owners");
-            registered.Release();third.Register();
-            Eq("Ctrl + Alt + K",third.Shortcut,"retry after release");
-            second.Register();
-            Eq("Ctrl + Alt + J",second.Shortcut,"stable fallback for this session");
+        using(var blocker=new HotWindow(false))
+        using(var registered=new HotWindow(false)){
+            foreach(int occupied in new[]{HotWindow.Primary,HotWindow.Backup}){
+                uint mods=occupied==HotWindow.Primary?0x4000u:0x4003u;
+                Eq("True",Win.RegisterHotKey(blocker.Handle,occupied,mods,(uint)occupied).ToString(),"reserve one key");
+                registered.Register();
+                Eq(occupied==HotWindow.Primary?"Ctrl + Alt + K":"F10",registered.Shortcut,"other shortcut survives");
+                Win.UnregisterHotKey(blocker.Handle,occupied);
+                registered.Register();
+                Eq(HotWindow.BothLabel,registered.Shortcut,"recover missing binding");
+                using(var other=new HotWindow()){
+                    Eq("",other.Shortcut,"both bindings owned simultaneously");
+                    registered.Release();
+                    other.Register();
+                    Eq(HotWindow.BothLabel,other.Shortcut,"both released");
+                }
+            }
         }
     }
     static void WindowsChecks() {
@@ -362,10 +369,10 @@ internal static class Check {
             Win.Replace(field.Handle,new Layout(false).Convert(field.SelectedText,false));Eq("first سلام last",field.Text,"native selected-only replacement");
             field.Undo();Eq("first sghl last",field.Text,"native undo");
             int hits=0;h.Pressed+=()=>hits++;
-            foreach(int id in new[]{1,2,3,4,5})PostMessage(h.Handle,0x312,(IntPtr)id,IntPtr.Zero);
+            foreach(int id in new[]{1,2,3,4,5,(int)Keys.J})PostMessage(h.Handle,0x312,(IntPtr)id,IntPtr.Zero);
             Application.DoEvents();Eq("0",hits.ToString(),"legacy messages ignored");
-            foreach(int key in "KJ")PostMessage(h.Handle,0x312,(IntPtr)key,IntPtr.Zero);
-            Application.DoEvents();Eq("2",hits.ToString(),"both candidates run automatic correction");
+            foreach(int key in new[]{HotWindow.Primary,HotWindow.Backup})PostMessage(h.Handle,0x312,(IntPtr)key,IntPtr.Zero);
+            Application.DoEvents();Eq("2",hits.ToString(),"both shortcuts run automatic correction");
             var d=new DataObject();d.SetData(DataFormats.UnicodeText,"previous");d.SetData(DataFormats.Rtf,"{\\rtf1 previous}");Clipboard.SetDataObject(d,true);
             using(var clip=new Clip(h.Handle)){uint? own=null;clip.Publish("سلام",clip.Baseline,ref own);Eq("سلام",Clipboard.GetText(),"clipboard transfer");clip.Restore(own.Value);Eq("previous",Clipboard.GetText(),"restore text");Eq("{\\rtf1 previous}",(string)Clipboard.GetData(DataFormats.Rtf),"restore RTF");}
             using(var clip=new Clip(h.Handle)){uint? own=null;clip.Publish("temp",clip.Baseline,ref own);Clipboard.SetText("new copy");clip.Restore(own.Value);Eq("new copy",Clipboard.GetText(),"respect newer copy");}
@@ -390,7 +397,7 @@ internal static class Check {
         }
     }
     static async Task HeldKeyChecks(HotWindow h,TextBox field){
-        foreach(int key in "KJ")foreach(bool moved in new[]{true,false}){
+        foreach(int key in new[]{HotWindow.Primary,HotWindow.Backup})foreach(bool moved in new[]{true,false}){
             field.Text="first sghl last";
             field.Select(6,4);
             Win.FixtureTrigger=key;
@@ -407,14 +414,16 @@ internal static class Check {
             Eq(moved?ChatLine.Changed:"",message??"","guard moved selection");
             Eq(moved?"first sghl last":"first سلام last",field.Text,"hold and release");
         }
-        Win.FixtureTrigger='K';
-        try{
-            field.Text="sghl";field.Select(4,0);
-            string message=await ActionEngine.Run(h.Handle,new Target(field),true,Win.FixtureTrigger);
-            Eq("True",(!string.IsNullOrEmpty(message)).ToString(),"held key times out");
-            Eq("sghl",field.Text,"timeout preserves text");
-            Eq("",field.SelectedText,"timeout leaves caret collapsed");
-        }finally{Win.FixtureTrigger=0;}
+        foreach(int trigger in new[]{HotWindow.Primary,HotWindow.Backup}){
+            Win.FixtureTrigger=trigger;
+            try{
+                field.Text="sghl";field.Select(4,0);
+                string message=await ActionEngine.Run(h.Handle,new Target(field),true,Win.FixtureTrigger);
+                Eq("True",(!string.IsNullOrEmpty(message)).ToString(),"held key times out");
+                Eq("sghl",field.Text,"timeout preserves text");
+                Eq("",field.SelectedText,"timeout leaves caret collapsed");
+            }finally{Win.FixtureTrigger=0;}
+        }
     }
     static async Task BackupChecks(HotWindow h,TextBox field){
         string before=new string('x',3200)+"\r\nمتن درست ",after=" بقیه درست است\r\nkeep this";
@@ -518,13 +527,14 @@ internal static class Check {
                             try{await HeldKeyChecks(h,edit);await BackupChecks(h,edit);}
                             catch(Exception error){Console.WriteLine("Backup checks failed "+error.Message);fail++;}
                             string question=(Options.Standard(new Target(edit).HKL)?"ms":@"\s")+" ]vh lk systemctl status ldckl kldhvi ][,vd ]; ;kl";
+                            foreach(int trigger in new[]{HotWindow.Primary,HotWindow.Backup})
                             foreach(string source in new[]{question,PersianDraft,PersianResult})
                             foreach(bool select in new[]{true,false}){
                                 string result=source==question?"پس چرا من systemctl status میزنم نمیاره چجوری چک کنم":PersianResult;
                                 edit.Text="before\r\n"+source+"\r\nafter";
                                 edit.Select(8,select?source.Length:0);
                                 done=new TaskCompletionSource<string>();
-                                PostMessage(h.Handle,0x312,(IntPtr)'K',IntPtr.Zero);
+                                PostMessage(h.Handle,0x312,(IntPtr)trigger,IntPtr.Zero);
                                 if(await Task.WhenAny(done.Task,Task.Delay(4000))!=done.Task){fail++;return;}
                                 Eq("",await done.Task??"","technical shortcut response");
                                 Eq("before\r\n"+result+"\r\nafter",edit.Text,"shortcut selection="+select);
@@ -541,7 +551,7 @@ internal static class Check {
                             if(!fixture&&Win.GetForegroundWindow()!=form.Handle){Console.WriteLine("Test window lost focus. Aborted.");fail++;break;}
                             edit.Multiline=i!=inputs.Length-1;edit.Text=inputs[i];edit.Focus();
                             edit.Select(offsets[i],lens[i]); done=new TaskCompletionSource<string>();
-                            PostMessage(h.Handle,0x312,(IntPtr)(i%2==0?'K':'J'),IntPtr.Zero);
+                            PostMessage(h.Handle,0x312,(IntPtr)(i%2==0?HotWindow.Primary:HotWindow.Backup),IntPtr.Zero);
                             if(await Task.WhenAny(done.Task,Task.Delay(4000))!=done.Task){Console.WriteLine("Timeout in handler");fail++;break;}
                             string msg=await done.Task;
                             Eq("",msg??"","handler response "+i);
@@ -564,7 +574,7 @@ internal static class Check {
             Application.EnableVisualStyles();
             foreach(float scale in new[]{1f,1.5f}){
                 using(var menu=Tray.CreateMenu(scale)){
-                    ((TrayRow)menu.Items[0]).Shortcut="Ctrl + Alt + K";
+                    ((TrayRow)menu.Items[0]).Shortcut=HotWindow.BothLabel;
                     ((TrayRow)menu.Items[1]).Checked=true;
                     menu.Show(0,0);Application.DoEvents();
                     using(var image=new System.Drawing.Bitmap(menu.Width,menu.Height)){
@@ -583,7 +593,7 @@ internal static class Check {
         }
         if(args.Length>0 && args[0]=="--hotkey"){using(var h=new HotWindow()){
             Console.WriteLine("Registered "+h.Shortcut);
-            return h.Key==0?1:0;
+            return h.Complete?0:1;
         }}
         if(args.Length>0 && args[0]=="--windows")return Isolate();
         if(args.Length>0 && args[0]=="--child") {
