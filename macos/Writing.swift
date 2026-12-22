@@ -13,8 +13,9 @@ struct Writer {
     }
     private let rules: [Rule]
 
-    init(data: URL) throws {
-        let raw = try String(contentsOf: data.appendingPathComponent("writing.tsv"), encoding: .utf8)
+    init() throws {
+        guard let data = Data(base64Encoded: writingRulesBase64), let raw = String(data: data, encoding: .utf8)
+            else { throw CocoaError(.fileReadCorruptFile) }
         rules = try raw.split(whereSeparator: \.isNewline).map { row in
             let fields = row.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
             guard fields.count == 4, ["fa", "en"].contains(fields[0]),
@@ -37,9 +38,9 @@ struct Writer {
     // Mask protected spans once, then restore them verbatim in their original order.
     private static let token = "\u{E000}"
     private static let protected = try! NSRegularExpression(
-        pattern: #"(?im)^\h*>[^\r\n]*|^\h*(?:sudo|systemctl|git|ssh|curl|docker|kubectl|npm|python3?|brew|export)\h+[^\r\n]*|\x60{3}[\s\S]*?(?:\x60{3}|\z)|\x60[^\x60\r\n]*\x60|(?:\w+://|www\.|[/\\]|[a-z]:\\|~/|\.\.?/|[@#])\S+|[\p{L}\p{N}._%+\-]+@[\p{L}\p{N}.\-]+|[\p{L}\p{N}\-]+(?:\.[\p{L}\p{N}\-]+)+(?:[/?#]\S*)?|[\p{L}\p{N}._:/+\-]*[\p{N}_][\p{L}\p{N}._:/+\-]*|[\p{L}]+(?:-[\p{L}]+)+"#)
-    private static let greeting = #"(?i)^(?:با سلام|سلام|درود|hi|hello|dear|hey|good (?:morning|afternoon|evening))(?=[\s,،.!:]|$)"#
-    private static let ending = #"(?im)^(?:با (?:تشکر|احترام|سپاس)|ارادتمند|سپاسگزارم|متشکرم|best(?: regards)?|kind regards|regards|sincerely|thanks|thank you|cheers|--)[\h,،.!]*$"#
+        pattern: #"(?im)^\h*>[^\r\n]*|^\h*(?:sudo|systemctl|git|ssh|curl|docker|kubectl|npm|python3?|brew|export)\h+[^\r\n]*|\x60{3}[\s\S]*?(?:\x60{3}|\z)|\x60[^\x60\r\n]*\x60|(?<!\S)[^\s\x60]*[@_/\\=#\p{N}][^\s\x60]*|(?:\w+://|www\.|[/\\]|[a-z]:\\|~/|\.\.?/|[@#])\S+|[\p{L}\p{N}._%+\-]+@[\p{L}\p{N}.\-]+|[\p{L}\p{N}\-]+(?:\.[\p{L}\p{N}\-]+)+(?:[/?#]\S*)?|[\p{L}\p{N}._:/+\-]*[\p{N}_][\p{L}\p{N}._:/+\-]*|[\p{L}]+(?:-[\p{L}]+)+"#)
+    private static let greeting = #"(?i)^(?:با سلام(?: و احترام)?|سلام(?: وقت بخیر)?|درود|hi|hello|dear|hey|good (?:morning|afternoon|evening))(?=[\s,،.!:]|$)(?:\h+[\p{L}’'-]+(?:\h+[\p{L}’'-]+){0,2}(?=[,،!:]|\R|$))?[,،.!:]*\h*"#
+    private static let ending = #"(?im)^\h*(?:با (?:تشکر|احترام|سپاس)|ارادتمند|سپاسگزارم|متشکرم|ممنونم?|مرسی|سپاس|best(?: regards)?|(?:kind |warm )?regards|sincerely|thanks|thank you|cheers|--)[\h,،.!]*$"#
 
     private func revise(_ source: String, style: WritingStyle) -> String {
         guard !source.contains(Self.token) else { return source }
@@ -81,14 +82,16 @@ struct Writer {
     }
 
     func suggest(_ source: String, style: WritingStyle, email: Bool) -> (body: String, subject: String) {
-        guard source.utf16.count <= Self.limit, !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        guard source.utf16.count <= Self.limit, let start = source.firstIndex(where: { !$0.isWhitespace }),
+              let end = source.lastIndex(where: { !$0.isWhitespace })
             else { return ("", "") }
         let newline = source.contains("\r\n") ? "\r\n" : "\n"
-        var core = source
+        var core = String(source[start...end])
         var first = "", last = ""
-        let greeting = source.range(of: Self.greeting, options: .regularExpression) != nil
-        if greeting, let end = core.firstIndex(where: \.isNewline) {
-            let after = core.index(after: end)
+        let greeting = core.range(of: Self.greeting, options: .regularExpression)
+        if let prefix = greeting {
+            var after = prefix.upperBound
+            if after != core.endIndex, core[after].isNewline { after = core.index(after: after) }
             first = String(core[..<after])
             core = String(core[after...])
         }
@@ -103,11 +106,15 @@ struct Writer {
         var body = revise(core, style: style)
         let intro = fa ? "پیرو پیام قبلی،" : "Following up on my previous message,"
         let friendly = style == .friendly
-        if style == .followup && !source.localizedCaseInsensitiveContains(intro) {
+        if style == .followup && !source.localizedCaseInsensitiveContains("پیرو پیام قبلی") &&
+            !source.localizedCaseInsensitiveContains("following up on my previous message") {
+            if let final = first.last, !final.isNewline {
+                first = first.trimmingCharacters(in: .whitespaces) + newline
+            }
             first += intro + newline
         }
         if email {
-            if !greeting {
+            if greeting == nil {
                 let hello = fa ? (friendly ? "سلام" : "با سلام و احترام") : (friendly ? "Hi," : "Hello,")
                 first = hello + newline + newline + first
             }
@@ -119,7 +126,7 @@ struct Writer {
         let lines = body.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
         let topic = lines.first { !$0.isEmpty && !$0.localizedCaseInsensitiveContains(intro) } ?? ""
         let subject = String(topic.prefix(66)) + (topic.count > 66 ? "…" : "")
-        body = first + body + last
+        body = String(source[..<start]) + first + body + last + String(source[source.index(after: end)...])
         return (body, subject)
     }
 }

@@ -29,7 +29,7 @@ if checking || MacRestart.requested {
     do {
         let map = FlipLayout()
         let words = try Reviewer(data: dataDirectory())
-        let writer = try Writer(data: dataDirectory())
+        let writer = try Writer()
         guard writer.suggest("Please check teh file.", style: .polish, email: false).body == "Please check the file.",
               map.flip("sghl o,f isjd").0 == "سلام خوب هستی",
               words.direct("سلام دخفثس رو پیدا کن", layout: map).0 == "سلام notes رو پیدا کن",

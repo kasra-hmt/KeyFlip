@@ -229,7 +229,7 @@ final class KeyFlipApp: NSObject, NSApplicationDelegate {
                 }
                 if writing {
                     guard draft?.current != false else { return }
-                    let panel = WritingPanel(writer: try Writer(data: dataDirectory()), draft: draft)
+                    let panel = WritingPanel(writer: try Writer(), draft: draft)
                     await panel.present()
                 } else if let draft = draft {
                     try convertActive(draft, layout: FlipLayout(overrides: KFKeyboardMapping()), reviewer: dictionary())

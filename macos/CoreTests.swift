@@ -12,7 +12,7 @@ func coreTests(data: URL, fixture: URL) throws {
         count += 1
     }
     let layout = FlipLayout()
-    let writer = try Writer(data: data)
+    let writer = try Writer()
     let examples = try String(contentsOf: fixture.deletingLastPathComponent().appendingPathComponent("writing.tsv"),
                               encoding: .utf8)
     for row in examples.split(whereSeparator: \.isNewline) {
@@ -23,6 +23,19 @@ func coreTests(data: URL, fixture: URL) throws {
         let actual = writer.suggest(cells[1], style: style, email: false).body
         try check(actual == cells[2], "Writing fixture \(row) yielded \(actual)")
     }
+    let phrases = try String(contentsOf: fixture.deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("data/writing.tsv"), encoding: .utf8)
+    for row in phrases.split(whereSeparator: \.isNewline) {
+        let cells = row.split(separator: "\t").map(String.init)
+        guard cells.count == 4, let style = WritingStyle(rawValue: cells[1]) else {
+            throw CheckFailure(description: "Invalid phrase")
+        }
+        let source = cells[0] == "fa" ? "پیش \(cells[2]) بعد" : "Before \(cells[2]) after"
+        let actual = writer.suggest(source, style: style, email: false).body
+        let valid = cells[3] == "~" ? !actual.localizedCaseInsensitiveContains(cells[2]) :
+            actual.localizedCaseInsensitiveContains(cells[3])
+        try check(valid, "Phrase \(row) yielded \(actual)")
+    }
     let sample = "لطفاً فایل رو بفرست."
     let polished = writer.suggest(sample, style: .formal, email: true)
     try check(polished.body == "با سلام و احترام\n\nلطفاً فایل را ارسال کنید.\n\nبا احترام", "Persian frame")
@@ -32,7 +45,13 @@ func coreTests(data: URL, fixture: URL) throws {
     try check(follow.contains("Following up on my previous message,") && follow.hasPrefix("Hi Ana,") &&
               follow.hasSuffix("Best regards,\nSam"), "greeting, follow-up and signature")
     try check(writer.suggest(follow, style: .followup, email: true).body == follow, "duplicate follow-up")
-    let untouched = "teh@example.org ID_teh-83 12.50 ۱۴۰۳/۱۲/۲۹ \u{60}teh\u{60}\n> teh quote\nsystemctl status teh"
+    let inline = writer.suggest("سلام لطفا گزارش رو بفرست\nبا احترام", style: .followup, email: true).body
+    try check(inline == "سلام\nپیرو پیام قبلی،\nلطفاً گزارش را ارسال کنید\nبا احترام", "inline greeting")
+    try check(writer.suggest(inline, style: .followup, email: true).body == inline, "repeat inline follow-up")
+    try check(writer.suggest("Hi Ali, check teh file.", style: .followup, email: true).body
+              .hasPrefix("Hi Ali,\nFollowing up on my previous message,"), "recipient preserved")
+    try check(writer.suggest(" \r\n teh ", style: .polish, email: false).body == " \r\n The ", "selection boundaries")
+    let untouched = "teh@example.org ID_teh-83 12.50 ۱۴۰۳/۱۲/۲۹ \u{60}teh\u{60}\n> teh quote\nsystemctl status teh\nABC-TEH-23 txn=pls hi+qa@example.com?subject=teh&body=pls"
     try check(writer.suggest(untouched, style: .polish, email: false).body == untouched, "protected tokens")
     try check(writer.suggest("  ", style: .friendly, email: true).body.isEmpty, "empty")
     try check(writer.suggest(String(repeating: "🙂", count: 6001), style: .formal, email: true).body.isEmpty, "oversized")

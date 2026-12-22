@@ -179,7 +179,7 @@ func integration() throws {
     precondition(layout.flip("اثممخ").0 == "hello")
     let (_, box) = textPane(200, editable: true)
     let editor = ManualEditor(box)
-    let writer = try Writer(data: data)
+    let writer = try Writer()
     box.string = "start\nPlease check teh file.\nfinish"
     box.setSelectedRange(NSRange(location: 10, length: 0))
     let whole = try Draft(editor, smart: true)
@@ -188,6 +188,9 @@ func integration() throws {
     precondition(!whole.current)
     let selected = try Draft(editor, smart: true)
     let proposed = writer.suggest(selected.part, style: .polish, email: false)
+    MainActor.assumeIsolated {
+        WritingPanel(writer: writer, draft: selected).testControls()
+    }
     precondition(selected.current && selected.part == "Please check teh file.")
     try selected.replace(proposed.body)
     precondition(box.string == "start\nPlease check the file.\nfinish")

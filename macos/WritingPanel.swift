@@ -181,19 +181,49 @@ final class WritingPanel: NSObject, NSTextViewDelegate, NSWindowDelegate {
         }
     }
 
+    private func open() -> Bool {
+        requested = false
+        NSApp.activate(ignoringOtherApps: true)
+        window.initialFirstResponder = input.1
+        NSApp.runModal(for: window)
+        window.orderOut(nil)
+        return requested
+    }
+
+    #if KEYFLIP_TESTS
+    // Drive the actual controls with a synthetic selection; never touch the pasteboard.
+    func testControls() {
+        precondition(input.1.string == "Please check teh file.")
+        precondition(output.1.string == "Please check the file." && apply.isEnabled)
+        styles.selectedSegment = 1
+        email.state = .on
+        regenerate()
+        precondition(output.1.string == "Hello,\n\nPlease check the file.\n\nBest regards,")
+        precondition(!apply.isEnabled && copyBody.isEnabled && copyTitle.isEnabled)
+        output.1.string = "An edited result."
+        textDidChange(Notification(name: NSText.didChangeNotification, object: output.1))
+        changed()
+        precondition(output.1.string == "An edited result." && !refresh.isHidden && !apply.isEnabled)
+        email.state = .off
+        regenerate()
+        precondition(apply.isEnabled && refresh.isHidden)
+        if ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" {
+            let timer = Timer(timeInterval: 0.2, target: self, selector: #selector(dismiss), userInfo: nil, repeats: false)
+            RunLoop.main.add(timer, forMode: .modalPanel)
+            precondition(!open())
+        }
+        print("PASS native F11 controls, email frame, single-line safety, edit protection and cancellation")
+    }
+    #endif
+
     func present() async {
         defer { delay?.invalidate() }
-        while true {
-            requested = false
-            NSApp.activate(ignoringOtherApps: true)
-            window.initialFirstResponder = input.1
-            NSApp.runModal(for: window)
-            window.orderOut(nil)
-            guard requested, let original = draft, let editor = original.editor as? FrontEditor else { return }
+        while open() {
+            guard let original = draft, let editor = original.editor as? FrontEditor else { return }
             do {
                 let active = NSWorkspace.shared.frontmostApplication?.processIdentifier
                 guard active == getpid() || active == editor.pid else { throw EditProblem.moved }
-                if !editor.focused { _ = editor.app.activate(options: [.activateIgnoringOtherApps]) }
+                if !editor.focused { _ = editor.app.activate(options: []) }
                 for _ in 0..<40 {
                     if editor.focused { break }
                     try await Task.sleep(nanoseconds: 20_000_000)
