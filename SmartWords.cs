@@ -119,7 +119,7 @@ internal static class SmartWords {
         }return d;
     }
     // Code, addresses, identifiers and numeric tokens have their own spelling rules.
-    static readonly Regex Protected=new Regex(
+    internal static readonly Regex Protected=new Regex(
         @"(?m)(?:`{3}[^\r\n]*(?:\r?\n|\r)[\s\S]*?(?:`{3}|\z)|~~~[^\r\n]*(?:\r?\n|\r)[\s\S]*?(?:~~~|\z)|`[^`\r\n]*`|(?:https?://|ftp://|www\.)\S+|(?<![\w.%+\-])[\w.%+\-]+@[\w.\-]+\.[A-Za-z]{2,}|(?:[A-Za-z]:[\\/]|\\\\)[^\s]+|(?<![\w.\-])(?:[A-Za-z0-9_\-]+\.)+[a-z]{2,}(?:/\S*)?|[@#][\w\u200c]+|(?<![\p{L}\p{M}\d_])[\p{L}\p{M}\d_]*[\d_][\p{L}\p{M}\d_]*|(?<![A-Za-z0-9_])[A-Za-z0-9_]+(?:/[\w.\-]+)+)",
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant,TimeSpan.FromSeconds(2));
     const string Keys=";,'[]\\";

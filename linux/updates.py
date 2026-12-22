@@ -13,7 +13,7 @@ import tempfile
 from urllib.parse import urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 REPO = "kasra-hmt/KeyFlip"
 ROOT = Path(__file__).resolve().parent
 DEBIAN = ROOT == Path("/usr/share/keyflip")

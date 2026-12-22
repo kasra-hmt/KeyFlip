@@ -1,4 +1,4 @@
-"""X11 passive grabs for both shortcuts and XKB group switching."""
+"""X11 passive grabs and XKB group switching."""
 import ctypes as C
 from time import monotonic
 
@@ -68,8 +68,9 @@ class Keyboard:
                     return self.group() == index
         return False
 
-    def grab(self, callback):
+    def grab(self, callback, compose):
         self.callback = callback
+        self.compose = compose
         self.last = 0.0
         self.held = set()
         self.releasing = {}
@@ -89,7 +90,8 @@ class Keyboard:
         for mask in locks:
             self.ignore |= mask
         for key, mods, label in [
-            ("F10", 0, "F10"), ("k", X.ControlMask | X.Mod1Mask, "Ctrl+Alt+K")
+            ("F10", 0, "F10"), ("k", X.ControlMask | X.Mod1Mask, "Ctrl+Alt+K"),
+            ("F11", 0, "F11")
         ]:
             code = self.conn.keysym_to_keycode(XK.string_to_keysym(key))
             if (code, mods) in self.bindings:
@@ -128,7 +130,8 @@ class Keyboard:
                     if monotonic() - self.last > 0.3:
                         self.last = monotonic()
                         # Do not let a quick window switch redirect the delayed hotkey.
-                        GLib.timeout_add(45, self.invoke, self.focus())
+                        command = self.compose if self.bindings[key] == "F11" else self.callback
+                        GLib.timeout_add(45, self.invoke, self.focus(), command)
             elif ev.type == X.KeyRelease and ev.detail in self.held and ev.detail not in self.releasing:
                 self.releasing[ev.detail] = GLib.timeout_add(25, self.release, ev.detail)
         return True
@@ -138,9 +141,9 @@ class Keyboard:
         self.held.discard(code)
         return False
 
-    def invoke(self, focus):
+    def invoke(self, focus, command):
         if focus and focus == self.focus():
-            self.callback()
+            command()
         return False
 
     def close(self):

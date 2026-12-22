@@ -1,6 +1,6 @@
 # KeyFlip for macOS
 
-[Download KeyFlip for Mac](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.5.0/KeyFlip-macOS-1.5.0.zip) · [Test runs](https://github.com/kasra-hmt/KeyFlip/actions/workflows/macos.yml)
+[Download KeyFlip for Mac](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.6.0/KeyFlip-macOS-1.6.0.zip) · [Test runs](https://github.com/kasra-hmt/KeyFlip/actions/workflows/macos.yml)
 
 <div dir="rtl">
 
@@ -18,7 +18,7 @@
 
 ## به‌روزرسانی
 
-اگر نسخه‌ات قدیمی‌تر از ۱٫۴٫۷ است، یک بار ۱٫۵٫۰ را از لینک بالا دریافت کن و بعد از خروج از برنامه، آن را جایگزین کن. از نسخهٔ ۱٫۴٫۷ به بعد، در منوی KeyFlip گزینهٔ «بررسی به‌روزرسانی…» را بزن. برای دانلود و نصب نسخهٔ تازه، «دانلود و نصب» را انتخاب کن. اگر نسخهٔ قدیمی پنجرهٔ تبدیل دستی دارد، پیش از نصب نوشته‌ات را ذخیره و کادر را خالی کن.
+اگر نسخه‌ات قدیمی‌تر از ۱٫۴٫۷ است، یک بار ۱٫۶٫۰ را از لینک بالا دریافت کن و بعد از خروج از برنامه، آن را جایگزین کن. از نسخهٔ ۱٫۴٫۷ به بعد، در منوی KeyFlip گزینهٔ «بررسی به‌روزرسانی…» را بزن. برای دانلود و نصب نسخهٔ تازه، «دانلود و نصب» را انتخاب کن. اگر نسخهٔ قدیمی پنجرهٔ تبدیل دستی دارد، پیش از نصب نوشته‌ات را ذخیره و کادر را خالی کن.
 
 فقط با درخواست تو، برنامه برای بررسی نسخه یا گرفتن فایل به GitHub وصل می‌شود. هیچ نوشته‌ای از کادرهای ویرایش فرستاده نمی‌شود. برنامه اندازه، اثر انگشت SHA-256، مشخصات برنامه و اعتبار امضای محلی را بررسی می‌کند. نسخهٔ قبلی تا اعلام آمادگی برنامهٔ جدید نگه داشته می‌شود. اگر راه‌اندازی شکست بخورد، برنامه برای بازگرداندن نسخهٔ قبلی اقدام می‌کند.
 
@@ -26,7 +26,7 @@
 
 ## امتحان کن
 
-در نسخهٔ ۱٫۵٫۰، <bdi>F10</bdi> و <bdi>Control+Option+K</bdi> یک کار انجام می‌دهند. کلیدها را بزن و رها کن. اگر متنی را انتخاب کرده‌ای، برنامه همان بخش را اصلاح می‌کند. در غیر این صورت خط جاری را بررسی می‌کند. برای چند خط، همهٔ خط‌های مورد نظر را انتخاب کن. برنامه پنجرهٔ بازبینی نشان نمی‌دهد.
+میان‌برهای <bdi>F10</bdi> و <bdi>Control+Option+K</bdi> یک کار انجام می‌دهند. کلیدها را بزن و رها کن. اگر متنی را انتخاب کرده‌ای، برنامه همان بخش را اصلاح می‌کند. در غیر این صورت خط جاری را بررسی می‌کند. برای چند خط، همهٔ خط‌های مورد نظر را انتخاب کن. برنامه پنجرهٔ بازبینی نشان نمی‌دهد.
 
 در جملهٔ «سلام دخفثس رو پیدا کن» فقط «دخفثس» به <bdi>notes</bdi> تبدیل می‌شود. در متن ترکیبی برنامه تلاش می‌کند واژه‌های درست، نشانی‌ها و دستورهایی مثل <bdi>systemctl status</bdi> را حفظ کند. تشخیص محلی است و ممکن است در نام‌های خاص اشتباه کند. برای بازگشت از <bdi>⌘Z</bdi> در برنامه‌های سازگار استفاده کن.
 
@@ -34,6 +34,16 @@
 - فقط «اثممخ» را انتخاب کن و <bdi>Control+Option+K</bdi> بزن. باید به <bdi>hello</bdi> تبدیل شود و ادامهٔ تایپ انگلیسی باشد.
 - اگر <bdi>F10</bdi> صدا را قطع می‌کند، کلید <bdi>Fn</bdi> یا 🌐 را هم نگه دار. [راهنمای کلیدهای عملکرد مک](https://support.apple.com/en-us/102439)
 - میان‌برهای فعال را در منوی KeyFlip می‌بینی. اگر یکی از آن‌ها اشغال باشد، برنامه هر ۱۵ ثانیه دوباره ثبتش را امتحان می‌کند. تا زمانی که VoiceOver فعال است، <bdi>Control+Option+K</bdi> برای راهنمای صفحه‌کلید VoiceOver آزاد می‌ماند و می‌توانی از <bdi>F10</bdi> استفاده کنی.
+
+## دستیار نگارش با F11
+
+برای بازنویسی یک بخش، آن را انتخاب کن و <bdi>F11</bdi> بزن. بدون انتخاب، دستیار تمام متن کادر را می‌خواند. اگر کلید صدا یا نمایش میز کار را کنترل می‌کند، از <bdi>Fn+F11</bdi> یا گزینهٔ «دستیار نگارش…» در منوی KeyFlip استفاده کن. گزینهٔ منو همیشه پنجرهٔ خالی باز می‌کند. وقتی دسترسی به متن ممکن نیست یا متن بیش از ۱۲٬۰۰۰ واحد UTF-16 است، می‌توانی بخش کوچک‌تری را دستی در این پنجره وارد کنی.
+
+مثلاً «لطفا گزارش رو بفرست.» را وارد کن. با انتخاب «رسمی»، پیشنهاد «لطفاً گزارش را ارسال کنید.» می‌شود. حالت‌های «ویرایش»، «صمیمی»، «کوتاه» و «پیگیری» را هم امتحان کن. گزینهٔ «سلام و پایان ایمیل» سربرگ و پایان‌بندی اضافه می‌کند. متن اولیه و پیشنهاد هر دو قابل ویرایش‌اند. بعد از ویرایش دستی پیشنهاد، برای اعمال دوبارهٔ قواعد «بازسازی پیشنهاد» را بزن.
+
+«کپی موضوع» و «کپی متن» جدا هستند. «جایگزینی» فقط متن پیشنهاد را به کادر اولیه برمی‌گرداند و پیامی ارسال نمی‌کند. با «انصراف» یا <bdi>Esc</bdi> پنجره را ببند. اگر مقصد یا نوشته عوض شد یا متن چندخطی در کادر تک‌خطی جا نشد، نتیجه را دستی کپی کن.
+
+پیشنهادها با قواعد واژه‌ها و عبارت‌ها روی مک ساخته می‌شوند. ممکن است لحن دلخواهت را دقیق تشخیص ندهند یا بخشی از متن را دست‌نخورده بگذارند. پیش از جایگزینی، نام‌ها، اعداد و مفهوم جمله را مرور کن.
 
 ## حریم خصوصی و محدودیت‌ها
 
@@ -55,6 +65,8 @@ The script runs the converter and AppKit tests, builds both CPU architectures, v
 
 The hosted test creates its own AppKit window in a separate process on a disposable GitHub runner. With Accessibility permission, it exercises edits through macOS and checks F10, Control+Option+K, repeated correction and input source changes when available. The shared examples in `tests/automatic.tsv` verify that a second pass preserves the result. It does not configure the keyboard or type into another application on a local developer's Mac.
 
-The updater tests use the signed ZIP from the build. They check stable release selection, download integrity, rejected redirects, signature failure after tampering, recovery from failed startup, and replacement in an isolated folder. On GitHub runners a separate application bundle launches the replacement and checks readiness with both the 1.4.x startup protocol and the current two-shortcut protocol. The update channel trusts the GitHub project and its release metadata. Ad hoc signing alone cannot authenticate a publisher.
+F11 uses local phrase rules in `data/writing.tsv`. The tests load shared Persian and English examples from `tests/writing.tsv`, exercise email formatting and protected tokens, and check that the preview leaves the original draft untouched. Carbon tests exercise F11 when the runner can register it. Check the job log for skipped shortcuts or Accessibility tests.
+
+The updater tests use the signed ZIP from the build. They check stable release selection, download integrity, rejected redirects, signature failure after tampering, recovery from failed startup, and replacement in an isolated folder. On GitHub runners a separate application bundle launches the replacement and checks readiness with both the 1.4.x startup protocol and the current shortcut protocol. The update channel trusts the GitHub project and its release metadata. Ad hoc signing alone cannot authenticate a publisher.
 
 Word lists and attribution ship in `KeyFlip.app/Contents/Resources/data`. See [source and license information](../data/ATTRIBUTION.txt).

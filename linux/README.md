@@ -1,12 +1,20 @@
 # KeyFlip for Linux
 
-[Ubuntu / Debian](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.5.0/keyflip_1.5.0-1_all.deb) · [Portable archive](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.5.0/KeyFlip-Linux-1.5.0.tar.gz) · [Checksums](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.5.0/SHA256SUMS)
+[Ubuntu / Debian](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.6.0/keyflip_1.6.0-1_all.deb) · [Portable archive](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.6.0/KeyFlip-Linux-1.6.0.tar.gz) · [Checksums](https://github.com/kasra-hmt/KeyFlip/releases/download/v1.6.0/SHA256SUMS)
 
 <div dir="rtl">
 
+## دستیار نگارش با F11
+
+در کادر نوشتن، بخشی از متن را انتخاب کن و **F11** را بزن. اگر چیزی انتخاب نکنی، دستیار کل متن کادر را می‌خواند. بین «ویرایش»، «رسمی»، «صمیمی»، «کوتاه» و «پیگیری» انتخاب کن. برای نمونه، حالت رسمی «لطفا گزارش رو بفرست.» را به «لطفاً گزارش را ارسال کنید.» تغییر می‌دهد. می‌توانی سلام و پایان ایمیل را اضافه کنی و موضوع را جداگانه کپی کنی.
+
+هم متن اولیه و هم پیشنهاد قابل ویرایش‌اند. پس از ویرایش دستی نتیجه، «بازسازی پیشنهاد» آن را از روی متن بالا دوباره می‌سازد. «جایگزینی متن» فقط متن پیشنهادی را در مقصد اعمال می‌کند. با «انصراف» یا <bdi>Esc</bdi> تغییری در متن اصلی ایجاد نمی‌شود. این ویژگی از قواعد محلی استفاده می‌کند، ایمیل نمی‌فرستد و ممکن است برای متنی که با قواعد تطبیق ندارد تغییری پیشنهاد نکند.
+
+برای متن بلندتر از ۱۲ هزار واحد UTF-16 بخش کوچک‌تری انتخاب کن. اگر مقصد اجازهٔ ویرایش نداد، از «کپی متن» استفاده کن. اگر F11 در دسترس نبود، «دستیار نگارش» را در پنجرهٔ KeyFlip باز کن. در محیط‌های Wayland غیر از GNOME می‌توانی کلید F11 را به فرمان <code dir="ltr">keyflip --compose</code> وصل کنی. هنگام فعال بودن میان‌بر سراسری، F11 ممکن است دیگر حالت تمام‌صفحه را در برنامه‌ها تغییر ندهد.
+
 ## به‌روزرسانی از داخل برنامه
 
-اگر نسخهٔ قدیمی‌تر از ۱٫۴٫۷ داری، یک بار ۱٫۵٫۰ را از لینک بالا نصب کن. برای دریافت نسخه‌های تازه، KeyFlip را باز کن. نوشتهٔ داخل کادر را جایی ذخیره و کادر را خالی کن. بالای پنجره **بررسی به‌روزرسانی** را بزن. اگر نسخهٔ پایدار جدیدی برای نوع نصب تو منتشر شده باشد، همان دکمه آن را دریافت و نصب می‌کند و برنامه دوباره باز می‌شود.
+اگر نسخهٔ قدیمی‌تر از ۱٫۴٫۷ داری، یک بار ۱٫۶٫۰ را از لینک بالا نصب کن. برای دریافت نسخه‌های تازه، KeyFlip را باز کن. نوشتهٔ داخل کادر را جایی ذخیره و کادر را خالی کن. بالای پنجره **بررسی به‌روزرسانی** را بزن. اگر نسخهٔ پایدار جدیدی برای نوع نصب تو منتشر شده باشد، همان دکمه آن را دریافت و نصب می‌کند و برنامه دوباره باز می‌شود.
 
 در دبیان و اوبونتو ممکن است سیستم برای نصب بسته از تو اجازهٔ مدیر بخواهد. در نسخهٔ قابل‌حمل باید اجازهٔ نوشتن در پوشهٔ برنامه را داشته باشی. برای نصب نسخهٔ تازهٔ افزونهٔ گنوم در حالت قابل‌حمل، از پوشهٔ جدید دستور <code dir="ltr">gnome-extensions install --force ./KeyFlip-GNOME.zip</code> را اجرا کن. برای بارگذاری میان‌برهای جدید در هر دو نوع نصب، از حساب گنوم خارج شو و دوباره وارد شو. بررسی نسخه فقط با زدن دکمه انجام می‌شود و متن کادر و کلیپ‌بورد به گیت‌هاب فرستاده نمی‌شوند.
 
@@ -17,7 +25,7 @@
 </div>
 
 ```sh
-sudo apt install ./keyflip_1.5.0-1_all.deb
+sudo apt install ./keyflip_1.6.0-1_all.deb
 ```
 
 <div dir="rtl">
@@ -48,7 +56,7 @@ gnome-extensions enable keyflip@kasra-hmt.github.io
 
 ۲. در جملهٔ «فایل دخفثس رو پیدا کن» کلید <bdi>F10</bdi> را بزن. نتیجه «فایل <bdi>notes</bdi> رو پیدا کن» می‌شود. یک بار دیگر کلید را بزن تا مطمئن شوی متن درست باقی می‌ماند. اگر فقط «اثممخ» را انتخاب کنی، همان بخش به <bdi>hello</bdi> تبدیل می‌شود. در متن چندخطی، هر خط جداگانه بررسی می‌شود.
 
-در نسخهٔ ۱٫۵٫۰، دستورهایی مانند <bdi>systemctl status</bdi> و مسیر فایل‌ها در متن ترکیبی حفظ می‌شوند. اگر <bdi>Caps Lock</bdi> روشن است، <bdi>SGHL O,F ISJD</bdi> هم به «سلام خوب هستی» تبدیل می‌شود. پیش از زدن <bdi>F10</bdi> کلید <bdi>Shift</bdi> را رها کن. میان‌بر <bdi>Shift+F10</bdi> به برنامهٔ مقصد تعلق دارد.
+در نسخهٔ ۱٫۶٫۰، دستورهایی مانند <bdi>systemctl status</bdi> و مسیر فایل‌ها در متن ترکیبی حفظ می‌شوند. اگر <bdi>Caps Lock</bdi> روشن است، <bdi>SGHL O,F ISJD</bdi> هم به «سلام خوب هستی» تبدیل می‌شود. پیش از زدن <bdi>F10</bdi> کلید <bdi>Shift</bdi> را رها کن. میان‌بر <bdi>Shift+F10</bdi> به برنامهٔ مقصد تعلق دارد.
 
 ۳. برای اصلاح بخشی از متن یا چند خط، همان بخش را انتخاب کن. <bdi>F10</bdi> و <bdi>Ctrl+Alt+K</bdi> هم‌زمان در دسترس‌اند و هر دو همان اصلاح خودکار را انجام می‌دهند. کلیدها را رها کن. اگر انتخابی نباشد، فقط خط جاری بررسی می‌شود.
 
@@ -62,6 +70,12 @@ gnome-extensions enable keyflip@kasra-hmt.github.io
 
 </div>
 
+## Writing suggestions
+
+Press **F11** to preview changes to a selection or, without a selection, the entire focused draft. Edit the source or suggestion, choose polish, formal, friendly, concise or follow-up, and optionally add an email greeting and closing. Copy the subject separately. Regenerating from the source replaces any manual changes to the suggestion. Only the replace action edits the original field. Escape cancels. If the destination changes or cannot be edited, copy the result manually.
+
+The assistant uses local Persian and English phrase rules. It never sends messages. Check the result before applying, especially for names, formatting and technical text. The input limit is 12,000 UTF-16 units. If F11 is unavailable, use the writing button in KeyFlip. While a global F11 binding is active, other apps may no longer receive F11 for full screen.
+
 ## Correcting mixed text
 
 Press **F10** or **Ctrl+Alt+K** to correct only the selection or, if there is no selection, the current line. Both shortcuts run the same automatic action without a review dialog. Select multiple lines to check each independently. Known words are usually preserved even when selected alone. For example, «فایل دخفثس» becomes «فایل notes». Detection is heuristic and may skip or change unfamiliar words. If an application prevents editing, expand the optional text box in KeyFlip and copy the result.
@@ -74,7 +88,7 @@ Shift+F10 remains available to the active application. The X11 paste fallback ch
 | --- | --- | --- |
 | X11 | Run KeyFlip, optionally enable login startup | XKB groups for US and Persian |
 | GNOME Wayland 45–50 | Enable the bundled experimental extension after signing out and in | GNOME input sources through the extension |
-| Other Wayland desktops | Bind both shortcuts to `keyflip --flip` | Manual |
+| Other Wayland desktops | Bind F10 and Ctrl+Alt+K to `keyflip --flip` and F11 to `keyflip --compose` | Manual |
 
 Use the **English (US)** and **Persian** layouts. The app reads physical key positions from the system XKB data. For **Persian (Windows)**, X11 and the extension detect `ir+winkeys`. Manual commands can use `--winkeys`. Apps need to expose focused, editable plain text via AT-SPI. The manual editor is available when an application does not support direct edits.
 
@@ -86,8 +100,8 @@ The archive includes the Python application, word lists and a GNOME extension zi
 
 ```sh
 sudo apt install python3 python3-gi gir1.2-gtk-3.0 gir1.2-atspi-2.0 at-spi2-core python3-xlib libx11-6 libxkbcommon0 xkb-data
-tar -xzf KeyFlip-Linux-1.5.0.tar.gz
-cd KeyFlip-Linux-1.5.0
+tar -xzf KeyFlip-Linux-1.6.0.tar.gz
+cd KeyFlip-Linux-1.6.0
 ./keyflip
 ```
 
@@ -114,6 +128,7 @@ From the repository root on Linux, run unit tests, then build with `dpkg-deb` an
 ```sh
 python3 linux/tests/test_core.py
 python3 linux/tests/test_updates.py
+node linux/tests/gnome.cjs
 python3 linux/build.py
 printf 'sghl o,f isjd' | ./linux/keyflip --stdin
 ```
@@ -130,6 +145,6 @@ xvfb-run -a dbus-run-session -- env -u WAYLAND_DISPLAY -u AT_SPI_BUS_ADDRESS \
   python3 linux/tests/update_packages.py
 ```
 
-The desktop suite checks X11 shortcuts, typing after conversion, a 30-line mixed selection, conflicting shortcuts, stale text, restricted fields and the destination reported to the GNOME helper. The GNOME Shell integration needs a separate live Wayland test.
+The desktop suite checks X11 shortcuts, typing after conversion, a 30-line mixed selection, conflicts, F11 preview, cancellation and replacement, stale text, restricted fields and the destination reported to the GNOME helper. The GNOME mock uses Node.js. GNOME Shell integration needs a separate live Wayland test.
 
 The original FrequencyWords lists and CC BY-SA 4.0 attribution are included in `data/ATTRIBUTION.txt`.

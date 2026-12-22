@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from time import sleep, monotonic
 
 from test_core import LINUX, sample
-from editor import Atspi, GLib, Unavailable, capture, contents
+from editor import Atspi, GLib, Unavailable, capture, children, contents
 from x11keys import Keyboard, X, XK, display
 from Xlib.ext import xtest
 
@@ -59,18 +59,19 @@ def key(*names):
 
 def conflict():
     root = server.screen().root
-    for sym, mods, name in [(XK.XK_F10, 0, "F10"), (XK.XK_k, X.ControlMask | X.Mod1Mask, "Ctrl+Alt+K")]:
+    for sym, mods, name in [(XK.XK_F10, 0, "F10"), (XK.XK_k, X.ControlMask | X.Mod1Mask, "Ctrl+Alt+K"),
+                            (XK.XK_F11, 0, "F11")]:
         code = server.keysym_to_keycode(sym)
         root.grab_key(code, mods, False, X.GrabModeAsync, X.GrabModeAsync)
         server.sync()
         tracker = Keyboard()
         try:
-            assert tracker.grab(lambda: None) == [name]
-            assert len(tracker.bindings) == 1
+            assert tracker.grab(lambda: None, lambda: None) == [name]
+            assert len(tracker.bindings) == 2
             root.ungrab_key(code, mods)
             server.sync()
             assert not tracker.retry() and not tracker.retry()
-            assert len(tracker.bindings) == 2
+            assert len(tracker.bindings) == 3
         finally:
             tracker.close()
     print("PASS X11 simultaneous shortcuts, independent conflicts and recovery")
@@ -86,8 +87,8 @@ def focus_change():
     try:
         for window in windows:
             window.map()
-        assert not tracker.grab(lambda: calls.append(False))
-        assert set(tracker.bindings.values()) == {"F10", "Ctrl+Alt+K"}
+        assert not tracker.grab(lambda: calls.append(False), lambda: calls.append(True))
+        assert set(tracker.bindings.values()) == {"F10", "Ctrl+Alt+K", "F11"}
         code = server.keysym_to_keycode(XK.XK_F10)
         assert (code, X.ShiftMask) not in tracker.bindings
         for change in (True, False):
@@ -112,12 +113,76 @@ def focus_change():
     print("PASS F10 cancelled on window change and delivered on stable focus")
 
 
+def writer(app):
+    def items(parent):
+        for obj in children(parent):
+            yield obj
+            yield from items(obj)
+
+    def open_writer():
+        key("F11")
+        sp.run(["xdotool", "search", "--sync", "--onlyvisible", "--name", "KeyFlip · F11",
+                "windowfocus"], check=True, timeout=5)
+        desktop = Atspi.get_desktop(0)
+        client = wait(lambda: next((c for c in children(desktop) if c.get_process_id() == app.pid), None))
+        panel = wait(lambda: next((c for c in children(client) if c.get_name() == "KeyFlip · F11"), None))
+        return {obj.get_name(): obj for obj in items(panel) if obj.get_name()}
+
+    def apply(fields):
+        Atspi.Action.do_action(fields["جایگزینی متن"], 0)
+        # Xvfb has no window manager. Emulate normal focus restoration.
+        sleep(0.1)
+        sp.run(["xdotool", "search", "--onlyvisible", "--name", "^KeyFlip fixture$",
+                "windowfocus"], check=True, timeout=5)
+
+    value = "Please check teh report.\nلطفا گزارش رو بفرست."
+    with field("draft", value=value):
+        before = wait(capture)
+        fields = open_writer()
+        assert contents(fields["Source"]) == value
+        assert contents(fields["Suggestion"]) == "Please check the report.\nلطفاً گزارش رو بفرست."
+        assert contents(before.node) == value
+        key("Escape")
+        assert contents(before.node) == value
+    with field("writing"):
+        before = wait(capture)
+        assert before.part == "teh"
+        fields = open_writer()
+        assert contents(fields["Source"]) == "teh"
+        Atspi.EditableText.set_text_contents(fields["Suggestion"], "the")
+        apply(fields)
+        wait(lambda: contents(before.node) == "hi the and more")
+        assert keyboard.group() == 0
+    with field("draft", value=value):
+        before = wait(capture)
+        fields = open_writer()
+        Atspi.Action.do_action(fields["رسمی"], 0)
+        expected = "Please check the report.\nلطفاً گزارش را ارسال کنید."
+        wait(lambda: contents(fields["Suggestion"]) == expected)
+        apply(fields)
+        wait(lambda: contents(before.node) == expected)
+    with field("draft", value=value):
+        before = wait(capture)
+        fields = open_writer()
+        Atspi.EditableText.set_text_contents(before.node, "new draft")
+        apply(fields)
+        sleep(0.5)
+        assert contents(before.node) == "new draft"
+        Atspi.Action.do_action(fields["انصراف"], 0)
+    with field("password"):
+        fields = open_writer()
+        assert not contents(fields["Source"]) and not contents(fields["Suggestion"])
+        key("Escape")
+    print("PASS F11 preview, cancel, edited selection, formal multiline, stale guard and password isolation")
+
+
 def tests(program):
     conflict()
     focus_change()
     with process([*program, "--background"]) as app:
         sleep(0.75)
         assert app.poll() is None
+        writer(app)
         with field():
             before = wait(capture)
             assert before.part == "sghl o,f isjd"
@@ -231,7 +296,7 @@ def tests(program):
     from unittest.mock import patch
     from x11paste import Paste
     paste = Paste(keyboard)
-    for sym in (XK.XK_F10, XK.XK_k):
+    for sym in (XK.XK_F10, XK.XK_k, XK.XK_F11):
         code = server.keysym_to_keycode(sym)
         xtest.fake_input(server, X.KeyPress, code)
         server.sync()

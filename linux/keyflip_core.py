@@ -9,6 +9,111 @@ import unicodedata as ud
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data" if (HERE / "data").is_dir() else HERE.parent / "data"
 
+# The portable builder embeds the same rules in this module.
+_WRITING_RULES = None
+WRITING_LIMIT = 12_000
+_PROTECTED = re.compile(
+    r"(?m:^[ \t]*>[^\r\n]*)|\x60\x60\x60[\s\S]*?(?:\x60\x60\x60|\Z)|\x60[^\x60\n]*\x60"
+    r"|(?<!\S)(?:https?://|www\.|[^\s\x60]*[@_/\\=#\d]|[\w.-]+[.-]\w)\S*",
+    re.I)
+_HELLO = re.compile(r"^(?:سلام|با سلام(?: و احترام)?|درود|وقت بخیر|hi|hello|dear|hey|"
+                    r"good (?:morning|afternoon|evening))\b(?: [^\n،,!.?]{1,40}[،,])?[،,! ]*", re.I)
+_ENDING = re.compile(r"^(?:با احترام|با تشکر|با سپاس|ارادتمند|سپاسگزارم|ممنونم?|مرسی|"
+                     r"(?:(?:best|kind|warm) )?regards|best|sincerely|thank you|thanks|cheers|سپاس)\s*[,،.!]?$", re.I)
+_INTRO = re.compile(r"پیرو پیام قبلی|following up on my previous message", re.I)
+
+
+@lru_cache(maxsize=1)
+def _writing_rules():
+    rows = _WRITING_RULES or (DATA / "writing.tsv").read_text(encoding="utf-8-sig")
+    rules = {}
+    for row in rows.splitlines():
+        if not row or row.startswith("#"):
+            continue
+        lang, style, old, new = row.split("\t")
+        word = r"[\w\u200c\u064b-\u065f\u0300-\u036f]"
+        pattern = re.compile(r"(?<!" + word + ")" + re.escape(old) + r"(?!" + word + ")", re.I)
+        rules.setdefault(style, []).append((old.lower(), pattern, "" if new == "~" else new))
+    return rules
+
+
+def _match_case(old, new):
+    if new in ("ASAP", "I") or new.startswith(("I ", "I'")):
+        return new
+    first = new[:1].upper() if old[0].isupper() else new[:1].lower()
+    return first + new[1:]
+
+
+def write_suggestion(source, style="polish", email=False):
+    """Return an editable body and separate subject, without any I/O beyond local rules."""
+    if style not in ("polish", "formal", "friendly", "concise", "followup"):
+        raise ValueError("Unknown writing style")
+    if len(source.encode("utf-16-le")) > 2 * WRITING_LIMIT:
+        raise ValueError("Draft too long")
+    if not source.strip() or "\0" in source:
+        return "", ""
+    head = source[:len(source) - len(source.lstrip())]
+    tail = source[len(source.rstrip()):]
+    source = source.strip()
+    safe = _PROTECTED.split(source)
+    tokens = _PROTECTED.findall(source)
+    text = "\0".join(safe)
+    fa = sum(map(is_fa, text)) > len(re.findall("[a-zA-Z]", text))
+    text = re.sub(r"(?<=\S) {2,}(?=\S)", " ", text)
+    text = re.sub(r"(?<=\S) +([!?,.;:،؛؟])", r"\1", text)
+    text = re.sub(r"([!?,;:،؛؟])(?=[^\W\d_])", r"\1 ", text)
+    passes = ["polish"]
+    if style == "followup":
+        passes.append("formal")
+    if style != "polish":
+        passes.append(style)
+    lower = text.lower()
+    for phase in passes:
+        for key, pattern, new in _writing_rules()[phase]:
+            if key in lower:
+                text = pattern.sub(lambda match: _match_case(match[0], new), text)
+                lower = text.lower()
+    text = re.sub(r"(?<=\S) {2,}(?=\S)", " ", text)
+    if style == "concise":
+        text = re.sub(r"(?m)^ (?=\S)", "", text)
+    text = re.sub(r"(?m)(^|[.!?] )([a-z])(?=[a-z]+\b)", lambda m: m[0].upper(), text)
+    protected = iter(tokens)
+    body = re.sub("\0", lambda _: next(protected), text)
+    if not body.strip():
+        body = source
+    lines = [line.strip() for line in body.splitlines() if line.strip()]
+    greeting = _HELLO.match(lines[0])
+    subject = ""
+    for line in lines:
+        if _ENDING.match(line) or _INTRO.match(line) or line.startswith(">"):
+            continue
+        if _HELLO.match(line) and len(lines) > 1:
+            continue
+        topic = _HELLO.sub("", line)
+        if topic:
+            subject = topic[:64].rstrip(". ،,") + ("…" if len(topic) > 64 else "")
+            break
+    nl = "\r\n" if "\r\n" in body else "\n"
+    if style == "followup" and not _INTRO.search(body):
+        intro = "پیرو پیام قبلی،" if fa else "Following up on my previous message,"
+        if greeting:
+            idx = len(lines[0]) if len(lines) > 1 else greeting.end()
+            rest = body[idx:].lstrip()
+            if rest and not _PROTECTED.match(rest):
+                rest = re.sub(r"^[a-z](?=[a-z]+\b)", lambda m: m[0].upper(), rest)
+            body = body[:idx].rstrip() + nl + intro + (nl + rest if rest else "")
+        else:
+            body = intro + nl + body
+    if email:
+        friendly = style == "friendly"
+        hello = ("سلام" if friendly else "با سلام و احترام") if fa else ("Hi," if friendly else "Hello,")
+        closing = ("با تشکر" if friendly else "با احترام") if fa else ("Best," if friendly else "Best regards,")
+        if not greeting:
+            body = hello + nl * 2 + body
+        if not any(_ENDING.match(line) for line in lines[-3:]):
+            body = body + nl * 2 + closing
+    return head + body + tail, subject
+
 
 class KeymapNames(C.Structure):
     _fields_ = [(name, C.c_char_p) for name in ("rules", "model", "layout", "variant", "options")]

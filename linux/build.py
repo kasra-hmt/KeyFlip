@@ -26,6 +26,7 @@ Homepage: https://github.com/kasra-hmt/KeyFlip
 Depends: python3 (>= 3.9), python3-gi, gir1.2-gtk-3.0, gir1.2-atspi-2.0, at-spi2-core, python3-xlib, libx11-6, libxkbcommon0, xkb-data, ca-certificates, pkexec | policykit-1
 Description: Fix text typed with the wrong Persian or English keyboard layout
  Correct a selection or current line offline with F10 or Ctrl+Alt+K.
+ Preview offline Persian and English writing suggestions with F11.
  Includes X11 shortcuts and an optional GNOME Shell extension for Wayland.
 """
 
@@ -39,6 +40,14 @@ def copy(src, dest, mode=0o644):
 def files(dst, launcher):
     for name in MODULES:
         copy(HERE / name, dst / name)
+    # Keep the portable file list compatible with earlier updaters.
+    rules = (HERE.parent / "data/writing.tsv").read_text(encoding="utf-8-sig")
+    core = dst / "keyflip_core.py"
+    source = core.read_text(encoding="utf-8")
+    marker = "_WRITING_RULES = None"
+    if source.count(marker) != 1:
+        raise ValueError("Missing writing rules marker")
+    core.write_text(source.replace(marker, "_WRITING_RULES = " + repr(rules)), encoding="utf-8")
     for name in ("en.txt", "fa.txt", "ATTRIBUTION.txt"):
         copy(HERE.parent / "data" / name, dst / "data" / name)
     copy(HERE / "keyflip", launcher, 0o755)

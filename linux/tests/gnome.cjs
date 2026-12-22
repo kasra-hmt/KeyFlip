@@ -28,7 +28,10 @@ const context={
 vm.runInNewContext(source,context);
 const ext=new context.Ext();
 ext.enable();
-assert.equal(actions.size,2);
+assert.equal(actions.size,3);
+actions.get("keyflip-compose")();lang="ir";finish();
+assert.ok(call.includes("--compose") && call.includes("--target-pid") && call.includes("123"));
+assert.deepEqual(changed,[]);
 const flip=actions.get("keyflip-convert"),backup=actions.get("keyflip-backup");
 flip();lang="ir";finish();assert.ok(call.includes("--winkeys"));
 assert.ok(call.includes("--target-pid") && call.includes("123"));

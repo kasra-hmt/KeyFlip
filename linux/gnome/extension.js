@@ -10,10 +10,10 @@ export default class KeyFlipExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
         this._bindings = [];
-        for (const name of ['keyflip-convert', 'keyflip-backup']) {
+        for (const name of ['keyflip-convert', 'keyflip-backup', 'keyflip-compose']) {
             const action = Main.wm.addKeybinding(name, this._settings,
                 Meta.KeyBindingFlags.IGNORE_AUTOREPEAT ?? Meta.KeyBindingFlags.NONE,
-                Shell.ActionMode.NORMAL, () => this._invoke());
+                Shell.ActionMode.NORMAL, () => this._invoke(name === 'keyflip-compose'));
             if (action)
                 this._bindings.push(name);
             else
@@ -21,7 +21,7 @@ export default class KeyFlipExtension extends Extension {
         }
     }
 
-    _invoke() {
+    _invoke(compose) {
         const window = global.display.focus_window;
         if (this._child || !window)
             return;
@@ -34,7 +34,7 @@ export default class KeyFlipExtension extends Extension {
         const active = manager.currentSource;
         const persian = source => ['ir', 'ir+winkeys'].includes(source?.id);
         const fa = persian(active) ? active : Object.values(manager.inputSources).find(persian);
-        const args = [program, '--shell-flip'];
+        const args = [program, compose ? '--compose' : '--shell-flip'];
         // The helper may start after the user has switched to another app.
         const pid = window.get_pid?.();
         if (Number.isInteger(pid) && pid > 0)
@@ -55,6 +55,8 @@ export default class KeyFlipExtension extends Extension {
                         Main.notify('KeyFlip', 'اصلاح متن در این کادر انجام نشد.');
                         return;
                     }
+                    if (compose)
+                        return;
                     const lang = stdout.trim();
                     if (lang !== 'us' && lang !== 'ir')
                         return;

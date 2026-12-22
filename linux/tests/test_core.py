@@ -6,7 +6,7 @@ import unittest
 
 LINUX = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(LINUX))
-from keyflip_core import Layout, apply, scan, span
+from keyflip_core import Layout, apply, scan, span, write_suggestion
 
 
 def sample():
@@ -20,6 +20,42 @@ def sample():
 
 
 class Core(unittest.TestCase):
+    def test_writing(self):
+        rows = (LINUX.parent / "tests/writing.tsv").read_text(encoding="utf-8-sig").splitlines()
+        self.assertTrue(rows)
+        for row in rows:
+            style, source, expected = row.split("\t")
+            body, subject = write_suggestion(source, style)
+            self.assertEqual(body, expected, source)
+            self.assertTrue(subject and "\n" not in subject)
+
+    def test_writing_frame(self):
+        body, subject = write_suggestion("لطفا گزارش رو بفرست.", "followup", True)
+        self.assertEqual(body, "با سلام و احترام\n\nپیرو پیام قبلی،\nلطفاً گزارش را ارسال کنید.\n\nبا احترام")
+        self.assertEqual(write_suggestion(body, "followup", True)[0], body)
+        for text in ("سلام لطفا گزارش رو بفرست.", "Hi Ali, can you send it?"):
+            framed = write_suggestion(text, "followup", True)[0]
+            self.assertEqual(write_suggestion(framed, "followup", True)[0], framed)
+        self.assertNotIn("پیرو", subject)
+        sent = "Dear Mina,\r\n\r\nPlease check the file.\r\n\r\nBest regards,\r\nAli"
+        self.assertEqual(write_suggestion(sent, "formal", True)[0], sent)
+        self.assertEqual(write_suggestion("Thank you for the update.", "friendly", True)[0],
+                         "Hi,\n\nThanks for the update.\n\nBest,")
+
+    def test_writing_guardrails(self):
+        checks = ["teh@example.org", "https://example.org/teh", "teh_1", "12:30", "ABC-123",
+                  "۱۴۰۴/۰۱/۰۱", "/tmp/teh.log", chr(96) + "teh  code" + chr(96),
+                  "لطفاً حتماً", "Notes\n> teh   quoted reply"]
+        for text in checks:
+            self.assertEqual(write_suggestion(text)[0], text)
+        self.assertEqual(write_suggestion("   ", "formal", True), ("", ""))
+        self.assertEqual(write_suggestion("  لطفا \r\n")[0], "  لطفاً \r\n")
+        self.assertEqual(write_suggestion("🙂" * 6000)[0], "🙂" * 6000)
+        with self.assertRaises(ValueError):
+            write_suggestion("🙂" * 6001)
+        with self.assertRaises(ValueError):
+            write_suggestion("hi", "invalid")
+
     def test_roundtrip(self):
         for winkeys in [False, True]:
             layout = Layout(winkeys)

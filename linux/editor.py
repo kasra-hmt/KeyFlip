@@ -159,14 +159,14 @@ def selection(node):
     return None
 
 
-def capture(target_pid=None):
+def capture(target_pid=None, whole=False):
     node = focused_field(target_pid)
     value = contents(node)
     caret = Atspi.Text.get_caret_offset(node)
     selected = selection(node)
     if not 0 <= caret <= len(value):
         raise Unavailable("مکان نشانگر مشخص نشد.")
-    a, b = span(value, caret, selected)
+    a, b = (0, len(value)) if whole and not selected else span(value, caret, selected)
     if a == b or not value[a:b].strip():
         raise Unavailable("خط یا کادر خالی است.")
     if "\ufffc" in value[a:b] or len(value) + (b-a) > MAX_CHARS:
