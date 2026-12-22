@@ -26,7 +26,7 @@ enum MacRestart {
     // 1.4.x launchers expect bit 0 for F10 and bits 1–2 for the two retired
     // review commands. Their automatic replacement must actually be usable.
     static func readiness(_ mask: Int32, legacy: Bool) -> Int32 {
-        legacy ? ((mask & 1) | (mask & 3 != 0 ? 6 : 0)) : (mask & 3)
+        legacy ? ((mask & 1) | (mask & 3 != 0 ? 6 : 0)) : (mask & 7)
     }
 
     static func reportReady(_ mask: Int32) {

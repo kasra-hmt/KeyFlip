@@ -140,6 +140,13 @@ private func externalEditing(_ reviewer: Reviewer) throws {
     try convertActive(Draft(editor, smart: false), layout: FlipLayout(overrides: KFKeyboardMapping()), reviewer: reviewer)
     guard try editor.state().0 == before else { throw EditProblem.verify }
     print("PASS cross-process F10 and Control+Option+K, real selection, real line, repeated correction, adjacent text preserved")
+    let writingDraft = try Draft(editor, smart: true)
+    guard writingDraft.part == before, writingDraft.current else { throw EditProblem.verify }
+    guard editor.select(NSRange(location: 0, length: 5)) else { throw EditProblem.failed }
+    do { try writingDraft.replace("wrong"); fatalError("stale F11 selection") } catch EditProblem.moved {}
+    try Draft(editor, smart: true).replace("First")
+    guard try editor.state().0 == "First" + before.dropFirst(5) else { throw EditProblem.verify }
+    print("PASS external F11 draft scope, changed selection rejected, selected replacement only")
 }
 
 private final class FakeEditor: Editor {
@@ -172,6 +179,19 @@ func integration() throws {
     precondition(layout.flip("اثممخ").0 == "hello")
     let (_, box) = textPane(200, editable: true)
     let editor = ManualEditor(box)
+    let writer = try Writer(data: data)
+    box.string = "start\nPlease check teh file.\nfinish"
+    box.setSelectedRange(NSRange(location: 10, length: 0))
+    let whole = try Draft(editor, smart: true)
+    precondition(whole.part == box.string)
+    box.setSelectedRange((box.string as NSString).range(of: "Please check teh file."))
+    precondition(!whole.current)
+    let selected = try Draft(editor, smart: true)
+    let proposed = writer.suggest(selected.part, style: .polish, email: false)
+    precondition(selected.current && selected.part == "Please check teh file.")
+    try selected.replace(proposed.body)
+    precondition(box.string == "start\nPlease check the file.\nfinish")
+    print("PASS AppKit F11 draft scope, unmodified preview and selection-only apply")
     box.string = "اول\nsghl o,f isjd\nپایان"
     box.setSelectedRange(NSRange(location: 6, length: 0))
     let line = try Draft(editor, smart: false)
@@ -201,18 +221,20 @@ func integration() throws {
     print("PASS stale text, focus change and verified paste fallback model")
     let mask = KFInstall { key, pid in events.append(key); eventPID = pid }
     defer { KFRemove() }
-    print("Carbon registered shortcut mask \(mask) of 3")
-    precondition(mask == 3)
-    for command in Int32(1)...2 {
+    print("Carbon registered shortcut mask \(mask) of 7")
+    precondition(mask & 3 == 3)
+    let commands: [Int32] = mask & 4 == 0 ? [1, 2] : [1, 2, 3]
+    if mask & 4 == 0 { print("SKIP F11 occupied by system or another app, manual writing remains available") }
+    for command in commands {
         precondition(KFTestEvent(command, true))
         precondition(KFShortcutHeld())
         precondition(KFTestEvent(command, true))
         precondition(KFTestEvent(command, false))
         precondition(!KFShortcutHeld())
     }
-    precondition(events == [1, 2])
-    precondition(!KFTestEvent(3, true))
-    print("PASS Carbon F10 and Control+Option+K registration, release and repeat filtering")
+    precondition(events == commands)
+    precondition(!KFTestEvent(4, true))
+    print("PASS Carbon commands \(commands), release and repeat filtering")
     print("Accessibility trust on this runner: \(AXIsProcessTrusted())")
     try externalEditing(words)
 }

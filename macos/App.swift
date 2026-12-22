@@ -15,7 +15,6 @@ func showNotice(_ body: String) {
 }
 
 
-#if KEYFLIP_TESTS
 func textPane(_ height: CGFloat, editable: Bool) -> (NSScrollView, NSTextView) {
     let scroll = NSTextView.scrollableTextView()
     scroll.frame = NSRect(x: 0, y: 0, width: 510, height: height)
@@ -33,14 +32,13 @@ func textPane(_ height: CGFloat, editable: Bool) -> (NSScrollView, NSTextView) {
     return (scroll, box)
 }
 
-#endif
-
 final class KeyFlipApp: NSObject, NSApplicationDelegate {
     static let shared = KeyFlipApp()
     private var item: NSStatusItem!
     private var busy = false
     private var reviewer: Reviewer?
     private var status: NSMenuItem!
+    private var writing: NSMenuItem!
     private var retry: Timer?
     private var lastShortcut: TimeInterval = 0
     private var checking = false
@@ -50,7 +48,8 @@ final class KeyFlipApp: NSObject, NSApplicationDelegate {
 
     private func registerKeys() {
         guard !installing else { return }
-        shortcutMask = KFInstall { _, pid in KeyFlipApp.shared.handle(pid: pid) }
+        shortcutMask = KFInstall { key, pid in KeyFlipApp.shared.handle(pid: pid, writing: key == 3) }
+        writing.title = shortcutMask & 4 == 0 ? "دستیار نگارش…  (F11 در دسترس نیست)" : "دستیار نگارش…   F11"
         let keys = ["F10", "Control + Option + K"].enumerated()
             .filter { shortcutMask & (1 << $0.offset) != 0 }.map { $0.element }
         status.title = keys.isEmpty ? "در انتظار میان‌بر آزاد" : keys.joined(separator: "    /    ")
@@ -81,6 +80,7 @@ final class KeyFlipApp: NSObject, NSApplicationDelegate {
         status = add("")
         _ = add("اصلاح خودکار انتخاب یا خط جاری")
         menu.addItem(.separator())
+        writing = add("دستیار نگارش…", #selector(openWriting))
         _ = add("بررسی دسترسی مک…", #selector(access))
         _ = add("بررسی به‌روزرسانی…", #selector(checkUpdate(_:)))
         let auto = add("اجرا هنگام ورود", #selector(login(_:)))
@@ -198,22 +198,42 @@ final class KeyFlipApp: NSObject, NSApplicationDelegate {
         return loaded
     }
 
-    private func handle(pid: pid_t) {
-        guard pid != getpid(), !busy, ProcessInfo.processInfo.systemUptime - lastShortcut > 0.32 else { return }
+    @objc private func openWriting() {
+        handle(pid: getpid(), writing: true, manual: true)
+    }
+
+    private func handle(pid: pid_t, writing: Bool, manual: Bool = false) {
+        guard (manual || pid != getpid()), !busy, (!writing || !checking),
+              ProcessInfo.processInfo.systemUptime - lastShortcut > 0.32 else { return }
         lastShortcut = ProcessInfo.processInfo.systemUptime
         busy = true
         Task { @MainActor in
             defer { busy = false }
             do {
-                let draft = try Draft(FrontEditor(pid: pid), smart: false)
+                let draft: Draft?
+                if manual {
+                    draft = nil
+                } else {
+                    do {
+                        let captured = try Draft(FrontEditor(pid: pid), smart: writing)
+                        draft = writing && captured.part.utf16.count > Writer.limit ? nil : captured
+                    } catch EditProblem.moved { return }
+                    catch where writing { draft = nil }
+                }
                 // Pin the selection before waiting. Keep the Carbon event loop free
                 // to deliver key-up and allow Draft.replace to recheck the target.
                 let deadline = ProcessInfo.processInfo.systemUptime + 1.5
                 while KFShortcutHeld() || !NSEvent.modifierFlags.intersection([.control, .option, .command, .shift]).isEmpty {
-                    guard ProcessInfo.processInfo.systemUptime < deadline, draft.editor.focused else { return }
+                    guard ProcessInfo.processInfo.systemUptime < deadline, draft?.editor.focused != false else { return }
                     try await Task.sleep(nanoseconds: 15_000_000)
                 }
-                try convertActive(draft, layout: FlipLayout(overrides: KFKeyboardMapping()), reviewer: dictionary())
+                if writing {
+                    guard draft?.current != false else { return }
+                    let panel = WritingPanel(writer: try Writer(data: dataDirectory()), draft: draft)
+                    await panel.present()
+                } else if let draft = draft {
+                    try convertActive(draft, layout: FlipLayout(overrides: KFKeyboardMapping()), reviewer: dictionary())
+                }
             } catch EditProblem.denied { access() }
             catch EditProblem.empty, EditProblem.protected, EditProblem.moved { return }
             catch { showNotice(error.localizedDescription) }

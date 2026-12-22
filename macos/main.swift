@@ -29,7 +29,9 @@ if checking || MacRestart.requested {
     do {
         let map = FlipLayout()
         let words = try Reviewer(data: dataDirectory())
-        guard map.flip("sghl o,f isjd").0 == "سلام خوب هستی",
+        let writer = try Writer(data: dataDirectory())
+        guard writer.suggest("Please check teh file.", style: .polish, email: false).body == "Please check the file.",
+              map.flip("sghl o,f isjd").0 == "سلام خوب هستی",
               words.direct("سلام دخفثس رو پیدا کن", layout: map).0 == "سلام notes رو پیدا کن",
               words.scan("sghl", layout: map).first?.replacement == "سلام" else { exit(1) }
         if checking { print("PASS bundled layout and offline dictionaries") }

@@ -8,14 +8,14 @@
   <key>CFBundleExecutable</key><string>KeyFlip</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleIconFile</key><string>KeyFlip</string>
-  <key>CFBundleShortVersionString</key><string>1.5.0</string>
-  <key>CFBundleVersion</key><string>150</string>
+  <key>CFBundleShortVersionString</key><string>1.6.0</string>
+  <key>CFBundleVersion</key><string>160</string>
   <key>KeyFlipUpdateProtocol</key><integer>1</integer>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAccessibilityUsageDescription</key>
-  <string>KeyFlip reads and replaces text in the focused editor when you press a conversion shortcut.</string>
+  <string>KeyFlip reads the focused editor when you press a shortcut. F10 corrects text. F11 previews writing suggestions before applying them.</string>
 </dict>
 </plist>

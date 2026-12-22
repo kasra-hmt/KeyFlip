@@ -56,6 +56,8 @@ struct Draft {
         return selected == range && text.utf16.elementsEqual(original.utf16)
     }
 
+    var current: Bool { same(selection) }
+
     @discardableResult
     func replace(_ replacement: String) throws -> Bool {
         guard !part.utf16.elementsEqual(replacement.utf16) else { return false }
@@ -127,7 +129,8 @@ final class FrontEditor: Editor {
     private func allowed() throws {
         let role = readAX(field, kAXRoleAttribute) as? String ?? ""
         let sub = readAX(field, kAXSubroleAttribute) as? String ?? ""
-        if sub == "AXSecureTextField" || role == "AXSecureTextField" || sub.contains("Password") {
+        if sub.contains("Secure") || role.contains("Secure") || sub.contains("Password") ||
+            role.contains("Password") || readAX(field, "AXProtectedContent") as? Bool == true {
             throw EditProblem.protected
         }
         let editable = readAX(field, "AXEditable") as? Bool
@@ -137,6 +140,11 @@ final class FrontEditor: Editor {
         if let ranges = readAX(field, kAXSelectedTextRangesAttribute) as? [Any], ranges.count > 1 {
             throw EditProblem.field
         }
+    }
+
+    var acceptsParagraphs: Bool {
+        (readAX(field, kAXRoleAttribute) as? String) == "AXTextArea" ||
+            (readAX(field, "AXMultiLine") as? Bool) == true
     }
 
     var focused: Bool {

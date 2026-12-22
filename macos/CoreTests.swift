@@ -12,6 +12,31 @@ func coreTests(data: URL, fixture: URL) throws {
         count += 1
     }
     let layout = FlipLayout()
+    let writer = try Writer(data: data)
+    let examples = try String(contentsOf: fixture.deletingLastPathComponent().appendingPathComponent("writing.tsv"),
+                              encoding: .utf8)
+    for row in examples.split(whereSeparator: \.isNewline) {
+        let cells = row.split(separator: "\t").map(String.init)
+        guard cells.count == 3, let style = WritingStyle(rawValue: cells[0]) else {
+            throw CheckFailure(description: "Invalid writing fixture")
+        }
+        let actual = writer.suggest(cells[1], style: style, email: false).body
+        try check(actual == cells[2], "Writing fixture \(row) yielded \(actual)")
+    }
+    let sample = "لطفاً فایل رو بفرست."
+    let polished = writer.suggest(sample, style: .formal, email: true)
+    try check(polished.body == "با سلام و احترام\n\nلطفاً فایل را ارسال کنید.\n\nبا احترام", "Persian frame")
+    try check(polished.subject == "لطفاً فایل را ارسال کنید.", "subject separate")
+    let letter = "Hi Ana,\n\nPlease check teh file.\n\nBest regards,\nSam"
+    let follow = writer.suggest(letter, style: .followup, email: true).body
+    try check(follow.contains("Following up on my previous message,") && follow.hasPrefix("Hi Ana,") &&
+              follow.hasSuffix("Best regards,\nSam"), "greeting, follow-up and signature")
+    try check(writer.suggest(follow, style: .followup, email: true).body == follow, "duplicate follow-up")
+    let untouched = "teh@example.org ID_teh-83 12.50 ۱۴۰۳/۱۲/۲۹ \u{60}teh\u{60}\n> teh quote\nsystemctl status teh"
+    try check(writer.suggest(untouched, style: .polish, email: false).body == untouched, "protected tokens")
+    try check(writer.suggest("  ", style: .friendly, email: true).body.isEmpty, "empty")
+    try check(writer.suggest(String(repeating: "🙂", count: 6001), style: .formal, email: true).body.isEmpty, "oversized")
+    print("PASS writing fixtures, frames, follow-up, preserved tokens, blank and oversized drafts")
     let originals = [
         ("sghl o,f isjd", "سلام خوب هستی"),
         ("hello", "اثممخ"),

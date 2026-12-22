@@ -8,10 +8,11 @@ bool KFSwapAppBundles(NSString *current, NSString *incoming) {
 }
 
 static EventHandlerRef handler;
-static EventHotKeyRef keys[2];
-static bool held[2];
+enum { shortcutCount = 3 };
+static EventHotKeyRef keys[shortcutCount];
+static bool held[shortcutCount];
 
-bool KFShortcutHeld(void) { return held[0] || held[1]; }
+bool KFShortcutHeld(void) { return held[0] || held[1] || held[2]; }
 static KFFunction action;
 static const OSType signature = 0x4B466C70; // KFlp
 
@@ -20,7 +21,7 @@ static OSStatus onKey(EventHandlerCallRef handlerRef, EventRef event, void *ctx)
     OSStatus status = GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID,
                                         NULL, sizeof(value), NULL, &value);
     if (status != noErr || value.signature != signature || !action ||
-        value.id < 1 || value.id > 2 || !keys[value.id - 1]) return eventNotHandledErr;
+        value.id < 1 || value.id > shortcutCount || !keys[value.id - 1]) return eventNotHandledErr;
     int index = value.id - 1;
     if (GetEventKind(event) == kEventHotKeyReleased) {
         held[index] = false;
@@ -37,7 +38,7 @@ static OSStatus onKey(EventHandlerCallRef handlerRef, EventRef event, void *ctx)
 }
 
 void KFRemove(void) {
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < shortcutCount; i++) {
         held[i] = false;
         if (keys[i]) UnregisterEventHotKey(keys[i]);
         keys[i] = NULL;
@@ -52,10 +53,10 @@ int KFInstall(KFFunction callback) {
                               { kEventClassKeyboard, kEventHotKeyReleased }};
     if (!handler && InstallApplicationEventHandler(&onKey, 2, events, NULL, &handler) != noErr) return 0;
     action = callback;
-    const UInt32 codes[] = {kVK_F10, kVK_ANSI_K};
-    const UInt32 mods[] = {0, controlKey | optionKey};
+    const UInt32 codes[shortcutCount] = {kVK_F10, kVK_ANSI_K, kVK_F11};
+    const UInt32 mods[shortcutCount] = {0, controlKey | optionKey, 0};
     int mask = 0;
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < shortcutCount; i++) {
         // Control+Option+K belongs to Keyboard Help while VoiceOver is active.
         if (i == 1 && NSWorkspace.sharedWorkspace.isVoiceOverEnabled) {
             if (keys[i]) UnregisterEventHotKey(keys[i]);
