@@ -60,8 +60,15 @@ func updateTests(archive: URL) throws {
     try expect(MacRestart.readiness(2, legacy: true) == 6, "missing F10 must trigger legacy rollback")
     try expect(MacRestart.readiness(1, legacy: true) == 7, "F10 includes automatic review")
     try expect(MacRestart.readiness(1, legacy: false) == 1, "missing backup reported to modern clients")
-    try expect(MacRestart.readiness(7, legacy: false) == 7, "F11 must survive an update")
-    try expect(MacRestart.readiness(4, legacy: true) == 0, "F11 is not a layout shortcut")
+    try expect(MacRestart.readiness(7, legacy: false) == 3, "current launcher gets only correction bits")
+    try expect(MacRestart.readiness(4, legacy: true) == 0, "no active correction shortcut")
+    for active: Int32 in 0...3 {
+        let old = MacRestart.readiness(active, legacy: false, priorLauncher: true)
+        try expect(old & 3 == active, "1.6 must check actual correction bindings")
+        try expect((old == 7) == (active == 3), "1.6 must detect loss of either correction binding")
+        try expect((old == 0) == (active == 0), "retirement cannot signal success without correction")
+    }
+    try expect(MacRestart.launch(fixture, preserving: 7, priorLauncher: true) != nil, "1.6 parent readiness")
     try expect(MacRestart.launch(fixture, preserving: 7, legacy: true) != nil, "1.4.9 parent readiness")
     print("PASS restart readiness pipe and lost shortcut rejection")
 
@@ -91,6 +98,10 @@ func updateTests(archive: URL) throws {
             previous.terminate()
             previous.waitUntilExit()
             print("PASS installed app passed 1.4.9 restart with legacy mask 7")
+            guard let prior = MacRestart.launch(executable, preserving: 7, priorLauncher: true) else { return false }
+            prior.terminate()
+            prior.waitUntilExit()
+            print("PASS 1.6 updater migration from three registered shortcuts to two")
             started = MacRestart.launch(executable, preserving: 3)
             return started != nil
         }

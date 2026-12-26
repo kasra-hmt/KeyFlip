@@ -25,20 +25,29 @@ enum MacRestart {
 
     // 1.4.x launchers expect bit 0 for F10 and bits 1–2 for the two retired
     // review commands. Their automatic replacement must actually be usable.
-    static func readiness(_ mask: Int32, legacy: Bool) -> Int32 {
-        legacy ? ((mask & 1) | (mask & 3 != 0 ? 6 : 0)) : (mask & 7)
+    static func readiness(_ mask: Int32, legacy: Bool, priorLauncher: Bool = false) -> Int32 {
+        let active = mask & 3
+        guard active != 0 else { return 0 }
+        if legacy { return (active & 1) | 6 }
+        // 1.5–1.6 use --two-shortcuts. 1.6 also requires a third bit when the
+        // retired assistant was active. Acknowledge retirement on that pipe
+        // only, preserving both real correction bits and the actual menu mask.
+        return priorLauncher ? (active | 4) : active
     }
 
     static func reportReady(_ mask: Int32) {
         let legacy = !CommandLine.arguments.contains("--two-shortcuts")
-        var byte = UInt8(0x40 | readiness(mask, legacy: legacy))
+        let prior = !legacy && !CommandLine.arguments.contains("--layout-only")
+        var byte = UInt8(0x40 | readiness(mask, legacy: legacy, priorLauncher: prior))
         if Darwin.write(STDOUT_FILENO, &byte, 1) != 1 { exit(1) }
     }
 
-    static func launch(_ executable: URL, preserving oldMask: Int32, legacy: Bool = false) -> Process? {
+    static func launch(_ executable: URL, preserving oldMask: Int32, legacy: Bool = false,
+                       priorLauncher: Bool = false) -> Process? {
         let next = Process()
         next.executableURL = executable
         next.arguments = legacy ? ["--keyflip-restart"] : ["--keyflip-restart", "--two-shortcuts"]
+        if !legacy && !priorLauncher { next.arguments?.append("--layout-only") }
         let channel = Pipe()
         next.standardOutput = channel
         next.standardInput = FileHandle.nullDevice

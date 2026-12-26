@@ -8,11 +8,11 @@ bool KFSwapAppBundles(NSString *current, NSString *incoming) {
 }
 
 static EventHandlerRef handler;
-enum { shortcutCount = 3 };
+enum { shortcutCount = 2 };
 static EventHotKeyRef keys[shortcutCount];
 static bool held[shortcutCount];
 
-bool KFShortcutHeld(void) { return held[0] || held[1] || held[2]; }
+bool KFShortcutHeld(void) { return held[0] || held[1]; }
 static KFFunction action;
 static const OSType signature = 0x4B466C70; // KFlp
 
@@ -53,8 +53,8 @@ int KFInstall(KFFunction callback) {
                               { kEventClassKeyboard, kEventHotKeyReleased }};
     if (!handler && InstallApplicationEventHandler(&onKey, 2, events, NULL, &handler) != noErr) return 0;
     action = callback;
-    const UInt32 codes[shortcutCount] = {kVK_F10, kVK_ANSI_K, kVK_F11};
-    const UInt32 mods[shortcutCount] = {0, controlKey | optionKey, 0};
+    const UInt32 codes[shortcutCount] = {kVK_F10, kVK_ANSI_K};
+    const UInt32 mods[shortcutCount] = {0, controlKey | optionKey};
     int mask = 0;
     for (int i = 0; i < shortcutCount; i++) {
         // Control+Option+K belongs to Keyboard Help while VoiceOver is active.
