@@ -16,14 +16,12 @@ elif len(sys.argv) > 1:
     if sys.argv[1] == "password":
         view.set_visibility(False)
     view.set_text("hi sghl and more")
-    if sys.argv[1] == "writing":
-        view.set_text("hi teh and more")
     if sys.argv[1] == "limited":
         view.set_max_length(len(view.get_text()) + 2)
 window.add(view)
 window.show_all()
 view.grab_focus()
 if isinstance(view, Gtk.Entry):
-    view.select_region(3, 6 if sys.argv[1] == "writing" else 7)
+    view.select_region(3, 7)
 window.connect("destroy", Gtk.main_quit)
 Gtk.main()

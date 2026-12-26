@@ -25,8 +25,7 @@ Maintainer: KeyFlip <keyflip@localhost>
 Homepage: https://github.com/kasra-hmt/KeyFlip
 Depends: python3 (>= 3.9), python3-gi, gir1.2-gtk-3.0, gir1.2-atspi-2.0, at-spi2-core, python3-xlib, libx11-6, libxkbcommon0, xkb-data, ca-certificates, pkexec | policykit-1
 Description: Fix text typed with the wrong Persian or English keyboard layout
- Correct a selection or current line offline with F10 or Ctrl+Alt+K.
- Preview offline Persian and English writing suggestions with F11.
+ Correct a selection, line or mistyped page offline with F10 or Ctrl+Alt+K.
  Includes X11 shortcuts and an optional GNOME Shell extension for Wayland.
 """
 
@@ -40,14 +39,6 @@ def copy(src, dest, mode=0o644):
 def files(dst, launcher):
     for name in MODULES:
         copy(HERE / name, dst / name)
-    # Keep the portable file list compatible with earlier updaters.
-    rules = (HERE.parent / "data/writing.tsv").read_text(encoding="utf-8-sig")
-    core = dst / "keyflip_core.py"
-    source = core.read_text(encoding="utf-8")
-    marker = "_WRITING_RULES = None"
-    if source.count(marker) != 1:
-        raise ValueError("Missing writing rules marker")
-    core.write_text(source.replace(marker, "_WRITING_RULES = " + repr(rules)), encoding="utf-8")
     for name in ("en.txt", "fa.txt", "ATTRIBUTION.txt"):
         copy(HERE.parent / "data" / name, dst / "data" / name)
     copy(HERE / "keyflip", launcher, 0o755)
@@ -76,6 +67,8 @@ def build(base, output):
     deb, portable = base / "deb", base / APP
     files(deb / "usr/share/keyflip", deb / "usr/bin/keyflip")
     files(portable, portable / "keyflip")
+    for command in ("keyflip-setup", "keyflip-doctor"):
+        copy(HERE / "setup_session.py", deb / "usr/bin" / command, 0o755)
     copy(HERE / DESKTOP, deb / "usr/share/applications" / DESKTOP)
     copy(HERE.parent / "data/ATTRIBUTION.txt", deb / "usr/share/doc/keyflip/copyright")
     extension(deb / "usr/share/gnome-shell/extensions" / EXT, portable)
@@ -84,7 +77,7 @@ def build(base, output):
     for path in base.rglob("*"):
         if path.is_dir():
             path.chmod(0o755)
-        elif path.name != "keyflip":
+        elif path.name not in ("keyflip", "keyflip-setup", "keyflip-doctor"):
             path.chmod(0o644)
     package = output / f"keyflip_{VERSION}-1_all.deb"
     archive = output / (APP + ".tar.gz")

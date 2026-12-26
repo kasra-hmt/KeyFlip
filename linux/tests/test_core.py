@@ -6,7 +6,7 @@ import unittest
 
 LINUX = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(LINUX))
-from keyflip_core import Layout, apply, scan, span, write_suggestion
+from keyflip_core import Layout, apply, page_result, scan, span
 
 
 def sample():
@@ -20,41 +20,46 @@ def sample():
 
 
 class Core(unittest.TestCase):
-    def test_writing(self):
-        rows = (LINUX.parent / "tests/writing.tsv").read_text(encoding="utf-8-sig").splitlines()
-        self.assertTrue(rows)
-        for row in rows:
-            style, source, expected = row.split("\t")
-            body, subject = write_suggestion(source, style)
-            self.assertEqual(body, expected, source)
-            self.assertTrue(subject and "\n" not in subject)
+    def test_page(self):
+        rows = (LINUX.parent / "tests/pages.tsv").read_text(encoding="utf-8-sig").splitlines()
+        for layout in (Layout(), Layout(True)):
+            for row in rows:
+                count, source, expected = row.split("\t")
+                target = "us" if expected.isascii() else "ir"
+                text = "\r\n".join([source] * int(count))
+                output = "\r\n".join([expected] * int(count))
+                self.assertEqual(page_result(text, layout), (output, target))
+                self.assertIsNone(page_result(output, layout))
+            separators = ["\r", "\n", "\r\n", "\u2028", "\u2029"]
+            source = "".join("sghl" + sep + "  " + sep for sep in separators * 4)
+            self.assertEqual(page_result(source, layout), (source.replace("sghl", "سلام"), "ir"))
+            self.assertEqual(page_result("SGHL\n"*20, layout, caps_lock=True), ("سلام\n"*20, "ir"))
 
-    def test_writing_frame(self):
-        body, subject = write_suggestion("لطفا گزارش رو بفرست.", "followup", True)
-        self.assertEqual(body, "با سلام و احترام\n\nپیرو پیام قبلی،\nلطفاً گزارش را ارسال کنید.\n\nبا احترام")
-        self.assertEqual(write_suggestion(body, "followup", True)[0], body)
-        for text in ("سلام لطفا گزارش رو بفرست.", "Hi Ali, can you send it?"):
-            framed = write_suggestion(text, "followup", True)[0]
-            self.assertEqual(write_suggestion(framed, "followup", True)[0], framed)
-        self.assertNotIn("پیرو", subject)
-        sent = "Dear Mina,\r\n\r\nPlease check the file.\r\n\r\nBest regards,\r\nAli"
-        self.assertEqual(write_suggestion(sent, "formal", True)[0], sent)
-        self.assertEqual(write_suggestion("Thank you for the update.", "friendly", True)[0],
-                         "Hi,\n\nThanks for the update.\n\nBest,")
+    def test_page_guardrails(self):
+        layout = Layout()
+        wrong = "sghl\n"*20
+        for line in ("سلام دنیا", "hello world", "اثممخ", "123", "sghl systemctl status",
+                     "/tmp/sghl", "https://example.org/sghl", chr(96)+"sghl"+chr(96)):
+            self.assertIsNone(page_result(wrong + line, layout), line)
+        self.assertIsNone(page_result("sghl " * 50 + "\n\n", layout))
+        self.assertIsNone(page_result("sghl\n"*19, layout))
+        self.assertIsNone(page_result("~~~\n"+wrong+"~~~\n", layout))
+        mixed = "سلام sghl دخفثس systemctl\nاین متن درست است\r\nاثممخ صخقمی\n"*100
+        expected = "سلام سلام notes systemctl\nاین متن درست است\r\nhello world\n"*100
+        self.assertIsNone(page_result(mixed, layout))
+        self.assertEqual(layout.flip(mixed)[0], expected)
 
-    def test_writing_guardrails(self):
-        checks = ["teh@example.org", "https://example.org/teh", "teh_1", "12:30", "ABC-123",
-                  "۱۴۰۴/۰۱/۰۱", "/tmp/teh.log", chr(96) + "teh  code" + chr(96),
-                  "لطفاً حتماً", "Notes\n> teh   quoted reply"]
-        for text in checks:
-            self.assertEqual(write_suggestion(text)[0], text)
-        self.assertEqual(write_suggestion("   ", "formal", True), ("", ""))
-        self.assertEqual(write_suggestion("  لطفا \r\n")[0], "  لطفاً \r\n")
-        self.assertEqual(write_suggestion("🙂" * 6000)[0], "🙂" * 6000)
-        with self.assertRaises(ValueError):
-            write_suggestion("🙂" * 6001)
-        with self.assertRaises(ValueError):
-            write_suggestion("hi", "invalid")
+    def test_long_text(self):
+        layout = Layout()
+        for n in (5000, 20000, 100000):
+            repeated = "sghl " * (n // 5)
+            self.assertEqual(layout.flip(repeated)[0], "سلام " * (n // 5))
+            token = "x" * n
+            self.assertEqual(layout.flip(token)[0], token)
+            self.assertEqual(layout.flip(token + " sghl"*5)[0], token + " سلام"*5)
+            self.assertIsNone(page_result(token + "\n" + repeated, layout))
+            rows = "sghl\n" * (n // 5)
+            self.assertEqual(page_result(rows, layout), ("سلام\n" * (n // 5), "ir"))
 
     def test_roundtrip(self):
         for winkeys in [False, True]:

@@ -68,9 +68,8 @@ class Keyboard:
                     return self.group() == index
         return False
 
-    def grab(self, callback, compose):
+    def grab(self, callback):
         self.callback = callback
-        self.compose = compose
         self.last = 0.0
         self.held = set()
         self.releasing = {}
@@ -91,7 +90,6 @@ class Keyboard:
             self.ignore |= mask
         for key, mods, label in [
             ("F10", 0, "F10"), ("k", X.ControlMask | X.Mod1Mask, "Ctrl+Alt+K"),
-            ("F11", 0, "F11")
         ]:
             code = self.conn.keysym_to_keycode(XK.string_to_keysym(key))
             if (code, mods) in self.bindings:
@@ -130,8 +128,7 @@ class Keyboard:
                     if monotonic() - self.last > 0.3:
                         self.last = monotonic()
                         # Do not let a quick window switch redirect the delayed hotkey.
-                        command = self.compose if self.bindings[key] == "F11" else self.callback
-                        GLib.timeout_add(45, self.invoke, self.focus(), command)
+                        GLib.timeout_add(45, self.invoke, self.focus(), self.callback)
             elif ev.type == X.KeyRelease and ev.detail in self.held and ev.detail not in self.releasing:
                 self.releasing[ev.detail] = GLib.timeout_add(25, self.release, ev.detail)
         return True

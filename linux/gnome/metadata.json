@@ -1,9 +1,9 @@
 {
   "uuid": "keyflip@kasra-hmt.github.io",
   "name": "KeyFlip",
-  "description": "Correct text with F10 or Ctrl+Alt+K and preview writing suggestions with F11 on GNOME Wayland. Requires KeyFlip 1.6.0 or later.",
+  "description": "Correct text with F10 or Ctrl+Alt+K on GNOME Wayland. Requires KeyFlip 1.7.0 or later.",
   "url": "https://github.com/kasra-hmt/KeyFlip",
   "settings-schema": "org.gnome.shell.extensions.keyflip",
   "shell-version": ["45", "46", "47", "48", "49", "50"],
-  "version": 3
+  "version": 4
 }

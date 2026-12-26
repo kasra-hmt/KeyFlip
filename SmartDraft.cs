@@ -29,8 +29,7 @@ internal sealed class SmartDraft {
         if(!t.Same()||Win.Modifiers())throw new InvalidOperationException(Changed);
     }
     static string Canon(string s){return s==null?null:s.Replace("\r\n","\n").Replace('\r','\n');}
-    internal static async Task<SmartDraft> Capture(IntPtr w,Target t,bool writing=false){
-        if(writing)for(int i=0;i<60&&Win.GetAsyncKeyState(HotWindow.Writer)<0;i++)await Task.Delay(25);
+    internal static async Task<SmartDraft> Capture(IntPtr w,Target t){
         if(!t.Same()||t.IsShell())throw new InvalidOperationException("نشانگر را در کادر نوشتن بگذار.");
         await Ready(t);var d=new SmartDraft{target=t,window=w};
         if(t.Native){
@@ -40,7 +39,6 @@ internal sealed class SmartDraft {
             d.Source=d.full.Substring(d.rawStart,d.rawEnd-d.rawStart);
         }else{
             var s=await ReadUI((Func<Selection>)Selection.Inspect);d.initial=s;
-            if(writing&&(!s.EditableFocus||s.Range==null))throw new InvalidOperationException(Changed);
             if(s.Stop!=null)throw new InvalidOperationException(s.Stop);
             if(!t.Same()||s.Element==null||!s.EditableFocus&&(s.BrowserProvider||t.Chromium()||!s.CanAutoLine||s.Collapsed||s.Range==null))throw new InvalidOperationException("فقط متن داخل کادر نوشتن قابل بررسی است.");
             using(var port=new WindowsChat(w,t,s)){
@@ -60,7 +58,6 @@ internal sealed class SmartDraft {
             }
         }
         if(d.Source==null||!t.Same())throw new InvalidOperationException(Changed);
-        if(writing&&d.Source.Length>Writing.Limit)throw new InvalidOperationException(Changed);
         if(d.Source.Length>300000)throw new InvalidOperationException("این متن بزرگ است. بخشی از آن را انتخاب کن و دوباره میان‌بر را بزن.");
         if(d.Source.IndexOf('\uFFFC')>=0&&!t.Native)throw new InvalidOperationException("انتخاب شامل یک شیء یا پیوست است. فقط بخش متنی را انتخاب کن.");
         return d;
@@ -82,23 +79,13 @@ internal sealed class SmartDraft {
         for(int i=0;i<30&&!target.Same();i++)await Task.Delay(20);
         return target.Same();
     }
-    internal async Task<string> Write(string value){
-        if(string.IsNullOrWhiteSpace(value)||value.Length>Writing.Limit*2||value.IndexOf('\0')>=0)return Changed;
-        if(target.Native&&(Win.GetWindowLongW(target.Field,-16)&4)==0&&value.IndexOfAny(Selection.Breaks)>=0)
-            return "کادر تک‌خطی است. متن را کپی کن.";
-        if(target.Native)value=Canon(value).Replace("\n","\r\n");
-        if(Canon(value)==Canon(Source))return null;
-        var report=new WordReport(Source);
-        report.Changes.Add(new Finding{Start=0,Original=Source,Replacement=value,Use=true});
-        return await Commit(report,true);
-    }
-    internal async Task<string> Commit(WordReport report,bool writing=false){
+    internal async Task<string> Commit(WordReport report){
         if(report.Source!=Source)return Changed;
         string output=report.Apply();if(output==Source)return null;
         if(!await ReturnToEditor())return Changed;
         await Ready(target);
         if(target.Native){
-            if(Win.ReadEdit(target.Field)!=full||(writing||!Whole)&&!Win.At(target.Field,a,b))return Changed;
+            if(Win.ReadEdit(target.Field)!=full||!Whole&&!Win.At(target.Field,a,b))return Changed;
             var map=Offsets(full,rich);
             if(!Win.FitsReplacement(target.Field,map[rawStart],map[rawEnd],output))return Win.TooLong;
             if(!rich){
@@ -118,15 +105,10 @@ internal sealed class SmartDraft {
             return Win.ReadEdit(target.Field)==state?null:"ویرایشگر نتیجه را به شکل مورد انتظار ثبت نکرد. متن را بررسی کن.";
         }
         if(!await ReadUI(initial.FocusStillHere))return Changed;
-        if(writing&&!await ReadUI(()=>{
-            var now=Selection.Inspect();
-            return now.EditableFocus&&now.Collapsed==Whole&&initial.Same(now);
-        }))return Changed;
         using(var port=new WindowsChat(window,target,initial)){
             bool selectedAll=false,applied=false;Exception err=null;
             try{
                 if(!port.HasClipboard()&&initial.PatternIsEditor){
-                    if(writing&&output.IndexOfAny(Selection.Breaks)>=0)return Changed;
                     WordReport plan=report;
                     if(!Whole){
                         plan=await ReadUI(()=>{

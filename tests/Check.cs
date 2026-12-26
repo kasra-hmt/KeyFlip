@@ -199,12 +199,6 @@ internal static class Check {
         var flags=new int[3];uint needed;
         if(!ObjectFlags(s,1,flags,12,out needed)||(flags[2]&1)!=0){Console.WriteLine("Refusing to use an interactive window station.");return 2;}
         if(!SetProcessWindowStation(s)){Console.WriteLine("SetProcessWindowStation "+Marshal.GetLastWin32Error());return 2;}
-        return OnPrivateDesktop(s,child);
-    }
-    // A non-visible desktop on the interactive station supports ShowDialog.
-    // Only use this for tests that do not access the clipboard or simulate input.
-    static int OnPrivateDesktop(IntPtr s,string child){
-        uint needed;
         string desk="Private"+Guid.NewGuid().ToString("N");
         IntPtr d=CreateDesktop(desk,IntPtr.Zero,IntPtr.Zero,0,0x000f01ff,IntPtr.Zero);
         if(d==IntPtr.Zero){Console.WriteLine("CreateDesktop "+Marshal.GetLastWin32Error());return 2;}
@@ -360,12 +354,11 @@ internal static class Check {
     static void RegistrationChecks() {
         using(var blocker=new HotWindow(false))
         using(var registered=new HotWindow(false)){
-            foreach(int occupied in new[]{HotWindow.Primary,HotWindow.Backup,HotWindow.Writer}){
-                uint mods=occupied==HotWindow.Backup?0x4003u:0x4000u;
+            foreach(int occupied in new[]{HotWindow.Primary,HotWindow.Backup}){
+                uint mods=occupied==HotWindow.Primary?0x4000u:0x4003u;
                 Eq("True",Win.RegisterHotKey(blocker.Handle,occupied,mods,(uint)occupied).ToString(),"reserve one key");
                 registered.Register();
-                Eq((occupied!=HotWindow.Writer).ToString(),registered.WritingKey.ToString(),"F11 isolated");
-                Eq(occupied==HotWindow.Writer?HotWindow.BothLabel:occupied==HotWindow.Primary?"Ctrl + Alt + K":"F10",registered.Shortcut,"other shortcut survives");
+                Eq(occupied==HotWindow.Primary?"Ctrl + Alt + K":"F10",registered.Shortcut,"other shortcut survives");
                 Win.UnregisterHotKey(blocker.Handle,occupied);
                 registered.Register();
                 Eq(HotWindow.BothLabel,registered.Shortcut,"recover missing binding");
@@ -373,7 +366,6 @@ internal static class Check {
                     Eq("",other.Shortcut,"both bindings owned simultaneously");
                     registered.Release();
                     other.Register();
-                    Eq("True",other.WritingKey.ToString(),"F11 released");
                     Eq(HotWindow.BothLabel,other.Shortcut,"both released");
                 }
             }
@@ -387,12 +379,10 @@ internal static class Check {
             Win.Replace(field.Handle,new Layout(false).Convert(field.SelectedText,false));Eq("first سلام last",field.Text,"native selected-only replacement");
             field.Undo();Eq("first sghl last",field.Text,"native undo");
             int hits=0;h.Pressed+=()=>hits++;
-            foreach(int id in new[]{1,2,3,4,5,(int)Keys.J})PostMessage(h.Handle,0x312,(IntPtr)id,IntPtr.Zero);
+            foreach(int id in new[]{1,2,3,4,5,(int)Keys.J,(int)Keys.F11})PostMessage(h.Handle,0x312,(IntPtr)id,IntPtr.Zero);
             Application.DoEvents();Eq("0",hits.ToString(),"legacy messages ignored");
             foreach(int key in new[]{HotWindow.Primary,HotWindow.Backup})PostMessage(h.Handle,0x312,(IntPtr)key,IntPtr.Zero);
             Application.DoEvents();Eq("2",hits.ToString(),"both shortcuts run automatic correction");
-            PostMessage(h.Handle,0x312,(IntPtr)HotWindow.Writer,IntPtr.Zero);Application.DoEvents();
-            Eq("3",hits.ToString(),"F11 dispatched");Eq(HotWindow.Writer.ToString(),h.Trigger.ToString(),"distinct writing action");
             var d=new DataObject();d.SetData(DataFormats.UnicodeText,"previous");d.SetData(DataFormats.Rtf,"{\\rtf1 previous}");Clipboard.SetDataObject(d,true);
             using(var clip=new Clip(h.Handle)){uint? own=null;clip.Publish("سلام",clip.Baseline,ref own);Eq("سلام",Clipboard.GetText(),"clipboard transfer");clip.Restore(own.Value);Eq("previous",Clipboard.GetText(),"restore text");Eq("{\\rtf1 previous}",(string)Clipboard.GetData(DataFormats.Rtf),"restore RTF");}
             using(var clip=new Clip(h.Handle)){uint? own=null;clip.Publish("temp",clip.Baseline,ref own);Clipboard.SetText("new copy");clip.Restore(own.Value);Eq("new copy",Clipboard.GetText(),"respect newer copy");}
@@ -415,6 +405,37 @@ internal static class Check {
                 Application.Run(form);
             }
         }
+    }
+    static async Task Pages(HotWindow h,TextBox edit){
+        edit.MaxLength=1000000;
+        edit.WordWrap=false;
+        var map=new Layout(false);
+        bool fromFa;
+        foreach(string row in File.ReadAllLines(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"pages.tsv"))){
+            var v=row.Split('\t');
+            string s="",expected="";
+            for(int i=0;i<int.Parse(v[0]);i++){s+=v[1]+"\r\n";expected+=v[2]+"\r\n";}
+            Eq(expected,map.Page(s,false,false,out fromFa)??"","page conversion");
+            Eq("",map.Page(expected,false,false,out fromFa)??"","stable corrected page");
+            string mixed="Hello world\r\n"+s;
+            Eq("",map.Page(mixed,false,false,out fromFa)??"","keep correct first line");
+            edit.Text=s;edit.Select(s.Length,0);
+            Eq("",await ActionEngine.Run(h.Handle,new Target(edit),false,HotWindow.Primary)??"","empty last line page");
+            Eq(expected,edit.Text,"one F10 whole page");
+            edit.Undo();Eq(s,edit.Text,"whole page undo");
+            edit.Select(0,v[1].Length);
+            Eq("",await ActionEngine.Run(h.Handle,new Target(edit),false,HotWindow.Backup)??"","selection wins");
+            Eq(v[2]+s.Substring(v[1].Length),edit.Text,"leave unselected page alone");
+            edit.Text=mixed;edit.Select(14,0);
+            Eq("",await ActionEngine.Run(h.Handle,new Target(edit),false,HotWindow.Primary)??"","mixed page");
+            Eq("Hello world\r\n"+v[2]+s.Substring(v[1].Length),edit.Text,"mixed page only current line");
+        }
+        edit.Text=new StringBuilder().Insert(0,"sghl ",6000).ToString();
+        edit.Select(14000,0);
+        string wanted=edit.Text.Replace("sghl","سلام");
+        Eq("",await ActionEngine.Run(h.Handle,new Target(edit),false,HotWindow.Primary)??"","30k line status");
+        Eq("ok",wanted==edit.Text?"ok":"mismatch","30k line result");
+        edit.WordWrap=true;
     }
     static async Task HeldKeyChecks(HotWindow h,TextBox field){
         foreach(int key in new[]{HotWindow.Primary,HotWindow.Backup})foreach(bool moved in new[]{true,false}){
@@ -478,8 +499,6 @@ internal static class Check {
     }
     [STAThread] public static int Main(string[] args) {
         Console.OutputEncoding=Encoding.UTF8;
-        if(args.Length==1&&args[0]=="--writing")return OnPrivateDesktop(GetProcessWindowStation(),"--writing-child");
-        if(args.Length==1&&args[0]=="--writing-child")return WritingChecks.Run();
         if(args.Length==1&&args[0]=="--updates")return UpdateChecks.Run();
         if(args.Length==1&&args[0]=="--update-live")return UpdateChecks.Live();
         if(args.Length==1&&args[0]=="--update-restart")return Isolate("--restart-child");
@@ -546,7 +565,7 @@ internal static class Check {
                     try{
                         form.Activate();edit.Focus();await Task.Delay(180);
                         if(fixture){
-                            try{await HeldKeyChecks(h,edit);await BackupChecks(h,edit);}
+                            try{await Pages(h,edit);await HeldKeyChecks(h,edit);await BackupChecks(h,edit);}
                             catch(Exception error){Console.WriteLine("Backup checks failed "+error.Message);fail++;}
                             string question=(Options.Standard(new Target(edit).HKL)?"ms":@"\s")+" ]vh lk systemctl status ldckl kldhvi ][,vd ]; ;kl";
                             foreach(int trigger in new[]{HotWindow.Primary,HotWindow.Backup})
@@ -597,7 +616,7 @@ internal static class Check {
             foreach(float scale in new[]{1f,1.5f}){
                 using(var menu=Tray.CreateMenu(scale)){
                     ((TrayRow)menu.Items[0]).Shortcut=HotWindow.BothLabel;
-                    ((TrayRow)menu.Items[2]).Checked=true;
+                    ((TrayRow)menu.Items[1]).Checked=true;
                     menu.Show(0,0);Application.DoEvents();
                     using(var image=new System.Drawing.Bitmap(menu.Width,menu.Height)){
                         menu.DrawToBitmap(image,menu.ClientRectangle);

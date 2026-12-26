@@ -9,9 +9,5 @@
       <default>['&lt;Control&gt;&lt;Alt&gt;k']</default>
       <summary>Alternative shortcut for the same correction</summary>
     </key>
-    <key name="keyflip-compose" type="as">
-      <default>['F11']</default>
-      <summary>Preview local writing suggestions</summary>
-    </key>
   </schema>
 </schemalist>

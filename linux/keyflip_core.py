@@ -9,112 +9,6 @@ import unicodedata as ud
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data" if (HERE / "data").is_dir() else HERE.parent / "data"
 
-# The portable builder embeds the same rules in this module.
-_WRITING_RULES = None
-WRITING_LIMIT = 12_000
-_PROTECTED = re.compile(
-    r"(?m:^[ \t]*>[^\r\n]*)|\x60\x60\x60[\s\S]*?(?:\x60\x60\x60|\Z)|\x60[^\x60\n]*\x60"
-    r"|(?<!\S)(?:https?://|www\.|[^\s\x60]*[@_/\\=#\d]|[\w.-]+[.-]\w)\S*",
-    re.I)
-_HELLO = re.compile(r"^(?:سلام|با سلام(?: و احترام)?|درود|وقت بخیر|hi|hello|dear|hey|"
-                    r"good (?:morning|afternoon|evening))\b(?: [^\n،,!.?]{1,40}[،,])?[،,! ]*", re.I)
-_ENDING = re.compile(r"^(?:با احترام|با تشکر|با سپاس|ارادتمند|سپاسگزارم|ممنونم?|مرسی|"
-                     r"(?:(?:best|kind|warm) )?regards|best|sincerely|thank you|thanks|cheers|سپاس)\s*[,،.!]?$", re.I)
-_INTRO = re.compile(r"پیرو پیام قبلی|following up on my previous message", re.I)
-
-
-@lru_cache(maxsize=1)
-def _writing_rules():
-    rows = _WRITING_RULES or (DATA / "writing.tsv").read_text(encoding="utf-8-sig")
-    rules = {}
-    for row in rows.splitlines():
-        if not row or row.startswith("#"):
-            continue
-        lang, style, old, new = row.split("\t")
-        word = r"[\w\u200c\u064b-\u065f\u0300-\u036f]"
-        pattern = re.compile(r"(?<!" + word + ")" + re.escape(old) + r"(?!" + word + ")", re.I)
-        rules.setdefault(style, []).append((old.lower(), pattern, "" if new == "~" else new))
-    return rules
-
-
-def _match_case(old, new):
-    if new in ("ASAP", "I") or new.startswith(("I ", "I'")):
-        return new
-    first = new[:1].upper() if old[0].isupper() else new[:1].lower()
-    return first + new[1:]
-
-
-def write_suggestion(source, style="polish", email=False):
-    """Return an editable body and separate subject, without any I/O beyond local rules."""
-    if style not in ("polish", "formal", "friendly", "concise", "followup"):
-        raise ValueError("Unknown writing style")
-    if len(source.encode("utf-16-le")) > 2 * WRITING_LIMIT:
-        raise ValueError("Draft too long")
-    if not source.strip() or "\0" in source:
-        return "", ""
-    head = source[:len(source) - len(source.lstrip())]
-    tail = source[len(source.rstrip()):]
-    source = source.strip()
-    safe = _PROTECTED.split(source)
-    tokens = _PROTECTED.findall(source)
-    text = "\0".join(safe)
-    fa = sum(map(is_fa, text)) > len(re.findall("[a-zA-Z]", text))
-    text = re.sub(r"(?<=\S) {2,}(?=\S)", " ", text)
-    text = re.sub(r"(?<=\S) +([!?,.;:،؛؟])", r"\1", text)
-    text = re.sub(r"([!?,;:،؛؟])(?=[^\W\d_])", r"\1 ", text)
-    passes = ["polish"]
-    if style == "followup":
-        passes.append("formal")
-    if style != "polish":
-        passes.append(style)
-    lower = text.lower()
-    for phase in passes:
-        for key, pattern, new in _writing_rules()[phase]:
-            if key in lower:
-                text = pattern.sub(lambda match: _match_case(match[0], new), text)
-                lower = text.lower()
-    text = re.sub(r"(?<=\S) {2,}(?=\S)", " ", text)
-    if style == "concise":
-        text = re.sub(r"(?m)^ (?=\S)", "", text)
-    text = re.sub(r"(?m)(^|[.!?] )([a-z])(?=[a-z]+\b)", lambda m: m[0].upper(), text)
-    protected = iter(tokens)
-    body = re.sub("\0", lambda _: next(protected), text)
-    if not body.strip():
-        body = source
-    lines = [line.strip() for line in body.splitlines() if line.strip()]
-    greeting = _HELLO.match(lines[0])
-    subject = ""
-    for line in lines:
-        if _ENDING.match(line) or _INTRO.match(line) or line.startswith(">"):
-            continue
-        if _HELLO.match(line) and len(lines) > 1:
-            continue
-        topic = _HELLO.sub("", line)
-        if topic:
-            subject = topic[:64].rstrip(". ،,") + ("…" if len(topic) > 64 else "")
-            break
-    nl = "\r\n" if "\r\n" in body else "\n"
-    if style == "followup" and not _INTRO.search(body):
-        intro = "پیرو پیام قبلی،" if fa else "Following up on my previous message,"
-        if greeting:
-            idx = len(lines[0]) if len(lines) > 1 else greeting.end()
-            rest = body[idx:].lstrip()
-            if rest and not _PROTECTED.match(rest):
-                rest = re.sub(r"^[a-z](?=[a-z]+\b)", lambda m: m[0].upper(), rest)
-            body = body[:idx].rstrip() + nl + intro + (nl + rest if rest else "")
-        else:
-            body = intro + nl + body
-    if email:
-        friendly = style == "friendly"
-        hello = ("سلام" if friendly else "با سلام و احترام") if fa else ("Hi," if friendly else "Hello,")
-        closing = ("با تشکر" if friendly else "با احترام") if fa else ("Best," if friendly else "Best regards,")
-        if not greeting:
-            body = hello + nl * 2 + body
-        if not any(_ENDING.match(line) for line in lines[-3:]):
-            body = body + nl * 2 + closing
-    return head + body + tail, subject
-
-
 class KeymapNames(C.Structure):
     _fields_ = [(name, C.c_char_p) for name in ("rules", "model", "layout", "variant", "options")]
 
@@ -203,6 +97,8 @@ _SWAP_CASE = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz
 
 
 def literal(token):
+    if len(token) > 160:  # Too long to identify as a word. Protect it even in a wrong-layout line.
+        return True
     word = token.strip(_EDGES)
     return (token.startswith(_CODE) and token.endswith(_CODE) and len(token) > 1
             or any(c.isdecimal() for c in token)
@@ -231,6 +127,8 @@ class Layout:
         target = "ir" if active_fa else "us"
         result = []
         fence = None
+        # Repeated lines share one calculation only within this invocation.
+        seen = {}
         for row in text.splitlines(keepends=True):
             marker = row.lstrip()[:3]
             if fence or marker in (_CODE*3, "~~~"):
@@ -240,7 +138,12 @@ class Layout:
                     fence = marker
                 result.append(row)
                 continue
-            corrected, lang = self._line(row, active_fa, caps_lock)
+            if row in seen:
+                corrected, lang = seen[row]
+            else:
+                corrected, lang = self._line(row, active_fa, caps_lock)
+                if len(seen) < 128:
+                    seen[row] = corrected, lang
             result.append(corrected)
             if row != corrected:
                 target = lang
@@ -278,6 +181,9 @@ class Layout:
         protected = [literal(t[0]) for t in terms]
         words = [t[0].strip(_EDGES) for t in terms]
         raw = [t[0] for t, skip in zip(terms, protected) if not skip]
+        if not raw:
+            return line, "ir" if active_fa else "us"
+
         def correct_words():
             # Unknown spellings in Persian prose are not proof of a layout error.
             # Probe only unprotected text, then splice accepted changes into the original.
@@ -354,6 +260,50 @@ class Layout:
             pieces.extend([line[pos:term.start()], self.convert(part, from_fa)])
             pos = term.end()
         return "".join(pieces)+line[pos:], "us" if from_fa else "ir"
+
+
+_LATIN_LETTER = re.compile("[A-Za-z]")
+_FA_LETTER = re.compile(r"[\u0600-\u06ff]")
+_BREAKS = "\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029"
+
+
+def _counts(line):
+    return len(_LATIN_LETTER.findall(line)), sum(ch.isalpha() for ch in _FA_LETTER.findall(line))
+
+
+def page_result(text, layout, active_fa=False, caps_lock=False):
+    """Offer a whole-field edit only for consistent, strongly wrong-layout lines."""
+    if len(text) < 80:
+        return None
+    rows = text.splitlines(keepends=True)
+    if len(rows) < 2:
+        return None
+    counts = [_counts(row) if row.strip() else None for row in rows]
+    nonblank = [pair for pair in counts if pair is not None]
+    if len(nonblank) < 2 or sum(en + fa for en, fa in nonblank) < 80:
+        return None
+    # Reject literal-only lines and mixed-direction paragraphs
+    # before running the full conversion. Never make a separate per-line guess.
+    to_fa = nonblank[0][0] > nonblank[0][1]
+    for pair in nonblank:
+        if not sum(pair) or pair[0 if to_fa else 1] * 10 < sum(pair) * 7:
+            return None
+    corrected, target = layout.flip(text, active_fa, caps_lock)
+    converted = corrected.splitlines(keepends=True)
+    if len(rows) != len(converted) or target != ("ir" if to_fa else "us"):
+        return None
+    for before, after, pair in zip(rows, converted, counts):
+        if pair is None:
+            if before != after:
+                return None
+            continue
+        if before[len(before.rstrip(_BREAKS)):] != after[len(after.rstrip(_BREAKS)):]:
+            return None
+        en, fa = _counts(after)
+        moved = min(pair[0] - en, fa - pair[1]) if to_fa else min(pair[1] - fa, en - pair[0])
+        if moved * 10 < sum(pair) * 7:
+            return None
+    return corrected, target
 
 
 def span(text, caret, selection=None):

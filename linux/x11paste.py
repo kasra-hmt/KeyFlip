@@ -38,7 +38,7 @@ class Paste:
         if mask & (X.ControlMask | X.Mod1Mask | X.ShiftMask | X.Mod4Mask | X.Button1Mask):
             return True
         held = self.conn.query_keymap()
-        for sym in (XK.XK_F10, XK.XK_k, XK.XK_F11):
+        for sym in (XK.XK_F10, XK.XK_k):
             code = self.conn.keysym_to_keycode(sym)
             if code and held[code // 8] & (1 << (code % 8)):
                 return True

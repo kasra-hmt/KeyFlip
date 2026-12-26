@@ -54,6 +54,7 @@ internal sealed class Layout {
         RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
     static readonly char[] Edges=".,;:!?(){}[]<>\"'«»،؛؟".ToCharArray();
     static bool Literal(string token){
+        if(token.Length>160)return true;
         if(Location.IsMatch(token))return true;
         if(token.Length>2&&(token[0]=='"'||token[0]=='\'')&&token[token.Length-1]==token[0]&&Location.IsMatch(token.Substring(1)))return true;
         // Keep identifiers, addresses, ports and numeric arguments byte-for-byte.
@@ -97,6 +98,42 @@ internal sealed class Layout {
         if(word.IndexOfAny(new[]{'\'','’'})>0)return true;
         return word.Length>=2&&word.Length<=80&&WordBook.Instance.Value.LikelyEnglish(word);
     }
+    static void Letters(string text,out int en,out int fa){
+        en=fa=0;
+        foreach(char c in text){
+            if(c>='a'&&c<='z'||c>='A'&&c<='Z')en++;
+            else if(c>=0x600&&c<=0x6ff&&char.IsLetter(c))fa++;
+        }
+    }
+    // Never broaden a selection. The caller must have verified a collapsed caret.
+    internal string Page(string text,bool activeFa,bool caps,out bool fromFa){
+        fromFa=activeFa;
+        if(text==null||text.Length<80||text.Length>250000||text.IndexOfAny(Selection.Breaks)<0||
+            (text.IndexOf('\uFFFC')>=0||text.IndexOf('\uFFFD')>=0))return null;
+        var rows=text.Split(Selection.Breaks);
+        int lines=0,total=0;
+        bool toFa=false;
+        foreach(string row in rows){
+            if(string.IsNullOrWhiteSpace(row))continue;
+            int en,fa;Letters(row,out en,out fa);
+            if(lines++==0)toFa=en>fa;
+            if(en+fa==0||(toFa?en:fa)*10<(en+fa)*7)return null;
+            total+=en+fa;
+        }
+        if(lines<2||total<80)return null;
+        string value=ConvertTyped(text,activeFa,caps,out fromFa);
+        if(fromFa==toFa||value==text)return null;
+        var result=value.Split(Selection.Breaks);
+        if(result.Length!=rows.Length)return null;
+        for(int i=0;i<rows.Length;i++){
+            if(string.IsNullOrWhiteSpace(rows[i])){if(rows[i]!=result[i])return null;continue;}
+            int en,fa,nextEn,nextFa;
+            Letters(rows[i],out en,out fa);Letters(result[i],out nextEn,out nextFa);
+            int moved=toFa?Math.Min(en-nextEn,nextFa-fa):Math.Min(fa-nextFa,nextEn-en);
+            if(moved*10<(en+fa)*7)return null;
+        }
+        return value;
+    }
     internal string ConvertTyped(string text,bool currentIsFa,bool capsLock,out bool fromFa){
         if(text.IndexOfAny(Selection.Breaks)<0&&!Fence(text))
             return ConvertLine(text,currentIsFa,capsLock,out fromFa);
@@ -104,6 +141,8 @@ internal sealed class Layout {
         var result=new StringBuilder(text.Length);
         fromFa=currentIsFa;
         string fence=null;
+        // Repeated rows are common in long drafts. Never cache across shortcuts.
+        var cache=new Dictionary<string,Tuple<string,bool>>(StringComparer.Ordinal);
         for(int start=0;start<text.Length;){
             int end=text.IndexOfAny(Selection.Breaks,start);
             if(end<0)end=text.Length;
@@ -116,7 +155,14 @@ internal sealed class Layout {
                     result.Append(line);
                 }else{
                     bool direction;
-                    string converted=ConvertLine(line,currentIsFa,capsLock,out direction);
+                    Tuple<string,bool> hit;
+                    string converted;
+                    if(cache.TryGetValue(line,out hit)){
+                        converted=hit.Item1;direction=hit.Item2;
+                    }else{
+                        converted=ConvertLine(line,currentIsFa,capsLock,out direction);
+                        if(cache.Count<128&&line.Length<=4096)cache[line]=Tuple.Create(converted,direction);
+                    }
                     if(converted!=line)fromFa=direction;
                     result.Append(converted);
                 }

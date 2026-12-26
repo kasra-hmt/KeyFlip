@@ -59,19 +59,18 @@ def key(*names):
 
 def conflict():
     root = server.screen().root
-    for sym, mods, name in [(XK.XK_F10, 0, "F10"), (XK.XK_k, X.ControlMask | X.Mod1Mask, "Ctrl+Alt+K"),
-                            (XK.XK_F11, 0, "F11")]:
+    for sym, mods, name in [(XK.XK_F10, 0, "F10"), (XK.XK_k, X.ControlMask | X.Mod1Mask, "Ctrl+Alt+K")]:
         code = server.keysym_to_keycode(sym)
         root.grab_key(code, mods, False, X.GrabModeAsync, X.GrabModeAsync)
         server.sync()
         tracker = Keyboard()
         try:
-            assert tracker.grab(lambda: None, lambda: None) == [name]
-            assert len(tracker.bindings) == 2
+            assert tracker.grab(lambda: None) == [name]
+            assert len(tracker.bindings) == 1
             root.ungrab_key(code, mods)
             server.sync()
             assert not tracker.retry() and not tracker.retry()
-            assert len(tracker.bindings) == 3
+            assert len(tracker.bindings) == 2
         finally:
             tracker.close()
     print("PASS X11 simultaneous shortcuts, independent conflicts and recovery")
@@ -87,8 +86,9 @@ def focus_change():
     try:
         for window in windows:
             window.map()
-        assert not tracker.grab(lambda: calls.append(False), lambda: calls.append(True))
-        assert set(tracker.bindings.values()) == {"F10", "Ctrl+Alt+K", "F11"}
+        assert not tracker.grab(lambda: calls.append(False))
+        assert set(tracker.bindings.values()) == {"F10", "Ctrl+Alt+K"}
+        assert all(code != server.keysym_to_keycode(XK.XK_F11) for code, _ in tracker.bindings)
         code = server.keysym_to_keycode(XK.XK_F10)
         assert (code, X.ShiftMask) not in tracker.bindings
         for change in (True, False):
@@ -113,76 +113,12 @@ def focus_change():
     print("PASS F10 cancelled on window change and delivered on stable focus")
 
 
-def writer(app):
-    def items(parent):
-        for obj in children(parent):
-            yield obj
-            yield from items(obj)
-
-    def open_writer():
-        key("F11")
-        sp.run(["xdotool", "search", "--sync", "--onlyvisible", "--name", "KeyFlip · F11",
-                "windowfocus"], check=True, timeout=5)
-        desktop = Atspi.get_desktop(0)
-        client = wait(lambda: next((c for c in children(desktop) if c.get_process_id() == app.pid), None))
-        panel = wait(lambda: next((c for c in children(client) if c.get_name() == "KeyFlip · F11"), None))
-        return {obj.get_name(): obj for obj in items(panel) if obj.get_name()}
-
-    def apply(fields):
-        Atspi.Action.do_action(fields["جایگزینی متن"], 0)
-        # Xvfb has no window manager. Emulate normal focus restoration.
-        sleep(0.1)
-        sp.run(["xdotool", "search", "--onlyvisible", "--name", "^KeyFlip fixture$",
-                "windowfocus"], check=True, timeout=5)
-
-    value = "Please check teh report.\nلطفا گزارش رو بفرست."
-    with field("draft", value=value):
-        before = wait(capture)
-        fields = open_writer()
-        assert contents(fields["Source"]) == value
-        assert contents(fields["Suggestion"]) == "Please check the report.\nلطفاً گزارش رو بفرست."
-        assert contents(before.node) == value
-        key("Escape")
-        assert contents(before.node) == value
-    with field("writing"):
-        before = wait(capture)
-        assert before.part == "teh"
-        fields = open_writer()
-        assert contents(fields["Source"]) == "teh"
-        Atspi.EditableText.set_text_contents(fields["Suggestion"], "the")
-        apply(fields)
-        wait(lambda: contents(before.node) == "hi the and more")
-        assert keyboard.group() == 0
-    with field("draft", value=value):
-        before = wait(capture)
-        fields = open_writer()
-        Atspi.Action.do_action(fields["رسمی"], 0)
-        expected = "Please check the report.\nلطفاً گزارش را ارسال کنید."
-        wait(lambda: contents(fields["Suggestion"]) == expected)
-        apply(fields)
-        wait(lambda: contents(before.node) == expected)
-    with field("draft", value=value):
-        before = wait(capture)
-        fields = open_writer()
-        Atspi.EditableText.set_text_contents(before.node, "new draft")
-        apply(fields)
-        sleep(0.5)
-        assert contents(before.node) == "new draft"
-        Atspi.Action.do_action(fields["انصراف"], 0)
-    with field("password"):
-        fields = open_writer()
-        assert not contents(fields["Source"]) and not contents(fields["Suggestion"])
-        key("Escape")
-    print("PASS F11 preview, cancel, edited selection, formal multiline, stale guard and password isolation")
-
-
 def tests(program):
     conflict()
     focus_change()
     with process([*program, "--background"]) as app:
         sleep(0.75)
         assert app.poll() is None
-        writer(app)
         with field():
             before = wait(capture)
             assert before.part == "sghl o,f isjd"
@@ -250,6 +186,30 @@ def tests(program):
                 wait(lambda: contents(d.node) == expected)
                 assert keyboard.switch("us")
             print("PASS", chord, "selection, line, XKB switch and 30-line automatic correction")
+        # A page with a final blank line must not require Select All.
+        for vector in (LINUX.parent / "tests/pages.tsv").read_text(encoding="utf-8-sig").splitlines():
+            count, row, output = vector.split("\t")
+            source, expected = (row+"\n") * int(count), (output+"\n") * int(count)
+            with field("draft", value=source):
+                draft = wait(lambda: capture(allow_empty_line=True))
+                assert not draft.selected and draft.text == source
+                key("F10")
+                wait(lambda: contents(draft.node) == expected, timeout=12)
+                assert keyboard.switch("us")
+        page = "sghl nkdh\n" * 50
+        with field("draft", value=page):
+            draft = wait(lambda: capture(allow_empty_line=True))
+            Atspi.Text.add_selection(draft.node, 0, 4)
+            wait(lambda: capture().selected)
+            key("F10")
+            wait(lambda: contents(draft.node) == "سلام" + page[4:])
+            assert keyboard.switch("us")
+        with field("draft", value="Hello world\n" + page + "sghl"):
+            draft = wait(capture)
+            key("F10")
+            wait(lambda: contents(draft.node) == "Hello world\n" + page + "سلام")
+            assert keyboard.switch("us")
+        print("PASS one F10 full pages 30-300 lines, blank ending, explicit selection and mixed page")
         with field("password"):
             try:
                 capture()
@@ -294,9 +254,37 @@ def tests(program):
     gi.require_version("Gtk", "3.0")
     from gi.repository import Gdk, Gtk
     from unittest.mock import patch
+    # Synthetic browser-like field with Text but no EditableText.
     from x11paste import Paste
+    from types import SimpleNamespace
+    import io
+    import json
+    from window import action
+    with field("entry"):
+        d = wait(capture)
+        args = SimpleNamespace(shell_flip=True, shell_selection=True, target_pid=d.node.get_process_id(),
+                               winkeys=False, from_fa=False)
+        out = io.StringIO()
+        out.fileno = lambda: 1
+        with patch("window.capture", return_value=d), patch("window.sys.stdout", out), \
+                patch("window.stat.S_ISFIFO", return_value=True), \
+                patch.object(Atspi.Accessible, "get_interfaces", return_value=["Text"]):
+            assert action(None, args) == 0
+            assert json.loads(out.getvalue().split(":", 1)[1]) == ["sghl", "سلام", "ir"]
+        assert contents(d.node) == d.text
+    for name in ("password", "entry"):
+        with field(name) as _:
+            pid = os.getpid() if name == "entry" else None
+            argv = [*program, "--shell-flip"]
+            if pid:
+                argv.extend(["--target-pid", str(pid)])
+            result = sp.run(argv, capture_output=True, timeout=7)
+            expected = b"error:no-app" if pid else b"error:protected"
+            assert result.returncode == 1 and result.stdout.strip() == expected, result
+            assert not result.stderr
+    print("PASS GNOME guarded browser handoff, protected input and wrong PID diagnostics")
     paste = Paste(keyboard)
-    for sym in (XK.XK_F10, XK.XK_k, XK.XK_F11):
+    for sym in (XK.XK_F10, XK.XK_k):
         code = server.keysym_to_keycode(sym)
         xtest.fake_input(server, X.KeyPress, code)
         server.sync()

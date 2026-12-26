@@ -7,8 +7,8 @@ using System.Threading.Tasks;
 
 [assembly:AssemblyTitle("KeyFlip")]
 [assembly:AssemblyProduct("KeyFlip")]
-[assembly:AssemblyDescription("Persian and US English keyboard layout converter for a selection or current line")]
-[assembly:AssemblyVersion("1.6.0.0")]
+[assembly:AssemblyDescription("Persian and US English keyboard layout converter for a selection, line or mistyped page")]
+[assembly:AssemblyVersion("1.7.0.0")]
 
 namespace KeyFlip {
 internal static class Program {
@@ -40,11 +40,10 @@ internal static class Program {
 }
 internal sealed class HotWindow:NativeWindow,IDisposable {
     internal event Action Pressed;
-    internal const int Primary=(int)Keys.F10, Backup=(int)Keys.K, Writer=(int)Keys.F11;
+    internal const int Primary=(int)Keys.F10, Backup=(int)Keys.K;
     internal const string BothLabel="F10    /    Ctrl + Alt + K";
     const uint NoRepeat=0x4000, ControlAlt=3;
     bool primary,backup;
-    internal bool WritingKey {get;private set;}
     internal bool Complete {get{return primary&&backup;}}
     internal int Trigger {get; private set;}
     internal string Shortcut {get{return Complete?BothLabel:primary?"F10":backup?"Ctrl + Alt + K":"";}}
@@ -58,17 +57,15 @@ internal sealed class HotWindow:NativeWindow,IDisposable {
         // Retry each binding independently so the other keeps working during a conflict.
         if(!primary)primary=Win.RegisterHotKey(Handle,Primary,NoRepeat,Primary);
         if(!backup)backup=Win.RegisterHotKey(Handle,Backup,NoRepeat|ControlAlt,Backup);
-        if(!WritingKey)WritingKey=Win.RegisterHotKey(Handle,Writer,NoRepeat,Writer);
     }
     internal void Release(){
-        if(WritingKey&&Win.UnregisterHotKey(Handle,Writer))WritingKey=false;
         if(primary&&Win.UnregisterHotKey(Handle,Primary))primary=false;
         if(backup&&Win.UnregisterHotKey(Handle,Backup))backup=false;
     }
     protected override void WndProc(ref Message m){
         if(m.Msg==0x312){
             int id=m.WParam.ToInt32();
-            bool active=id==Primary?(primary||fixture):id==Writer?(WritingKey||fixture):id==Backup&&(backup||fixture);
+            bool active=id==Primary?(primary||fixture):id==Backup&&(backup||fixture);
             if(active&&Pressed!=null){Trigger=id;Pressed();}
             return;
         }
@@ -77,9 +74,9 @@ internal sealed class HotWindow:NativeWindow,IDisposable {
     public void Dispose(){if(Handle!=IntPtr.Zero){Release();DestroyHandle();}}
 }
 
-// A non-interactive shortcut card, followed by four keyboard-accessible actions.
+// A non-interactive shortcut card, followed by three keyboard-accessible actions.
 internal sealed class TrayRow:ToolStripMenuItem {
-    internal enum Kind { Header, Writer, Startup, Update, Exit }
+    internal enum Kind { Header, Startup, Update, Exit }
     readonly Kind kind;
     readonly float scale;
     internal string Shortcut="";
@@ -111,14 +108,13 @@ internal sealed class TrayRow:ToolStripMenuItem {
             TextRenderer.DrawText(g,"KeyFlip   "+Program.Version.ToString(3),bold,new Rectangle(pad,Px(8),Width/2,Px(24)),ink,align);
             TextRenderer.DrawText(g,active?"فعال":"در انتظار میان‌بر",normal,new Rectangle(Width/2,Px(8),Width/2-pad,Px(24)),active?accent:ink,rtl);
             TextRenderer.DrawText(g,active?Shortcut:"میان‌بر آزاد نیست",bold,new Rectangle(pad,Px(35),Width-2*pad,Px(31)),accent,align|TextFormatFlags.HorizontalCenter);
-            TextRenderer.DrawText(g,active?"اصلاح خودکار انتخاب یا خط جاری":"هر ۱۵ ثانیه دوباره بررسی می‌شود",normal,new Rectangle(pad,Px(66),Width-2*pad,Px(31)),muted,align|TextFormatFlags.HorizontalCenter|TextFormatFlags.RightToLeft);
+            TextRenderer.DrawText(g,active?"اصلاح انتخاب، خط یا صفحهٔ اشتباه":"هر ۱۵ ثانیه دوباره بررسی می‌شود",normal,new Rectangle(pad,Px(66),Width-2*pad,Px(31)),muted,align|TextFormatFlags.HorizontalCenter|TextFormatFlags.RightToLeft);
             return;
         }
         bool hover=Selected&&Enabled;
         g.Clear(hc?(hover?SystemColors.Highlight:SystemColors.Menu):hover?Color.FromArgb(238,243,250):Color.White);
         Color text=hc&&hover?SystemColors.HighlightText:!Enabled?SystemColors.GrayText:kind==Kind.Exit&&!hc?Color.FromArgb(166,49,61):ink;
         TextRenderer.DrawText(g,Text,normal,new Rectangle(pad,0,Width-pad*2,Height),text,rtl);
-        if(kind==Kind.Writer)TextRenderer.DrawText(g,Shortcut,small,new Rectangle(pad,0,Px(80),Height),accent,align);
         if(kind==Kind.Startup)TextRenderer.DrawText(g,Checked?"روشن":"خاموش",small,new Rectangle(pad,0,Px(48),Height),hc?text:Checked?accent:muted,align|TextFormatFlags.RightToLeft|TextFormatFlags.Left);
         if(kind==Kind.Exit)g.DrawLine(SystemPens.ControlLight,pad,0,Width-pad,0);
     }
@@ -128,48 +124,42 @@ internal sealed class Tray:ApplicationContext {
     readonly NotifyIcon icon;
     readonly ContextMenuStrip menu;
     readonly Icon art;
-    readonly TrayRow header,start,update,exit,writer;
+    readonly TrayRow header,start,update,exit;
     const string UpdateLabel="بررسی به‌روزرسانی";
     bool updating,installing,busy,IsDisposed;
     readonly System.Windows.Forms.Timer retry=new System.Windows.Forms.Timer{Interval=15000};
     internal static ContextMenuStrip CreateMenu(float scale){
         var menu=new ContextMenuStrip{RightToLeft=RightToLeft.Yes,ShowImageMargin=false,ShowCheckMargin=false,Padding=new Padding(1),BackColor=Color.White};
         menu.Items.Add(new TrayRow(TrayRow.Kind.Header,"KeyFlip",scale));
-        menu.Items.Add(new TrayRow(TrayRow.Kind.Writer,"دستیار نگارش",scale){Shortcut="F11"});
         menu.Items.Add(new TrayRow(TrayRow.Kind.Startup,"اجرا با ورود به ویندوز",scale));
         menu.Items.Add(new TrayRow(TrayRow.Kind.Update,UpdateLabel,scale));
         menu.Items.Add(new TrayRow(TrayRow.Kind.Exit,"خروج",scale));
         menu.AutoSize=false;
-        menu.Size=new Size(menu.Items[0].Width+2,menu.Items[0].Height+4*menu.Items[1].Height+4);
+        menu.Size=new Size(menu.Items[0].Width+2,menu.Items[0].Height+3*menu.Items[1].Height+4);
         return menu;
     }
     internal Tray(bool updated=false){
         SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
         win=new HotWindow();win.Pressed+=OnHotkey;
         using(var g=Graphics.FromHwnd(IntPtr.Zero))menu=CreateMenu(g.DpiX/96f);
-        header=(TrayRow)menu.Items[0];writer=(TrayRow)menu.Items[1];
-        start=(TrayRow)menu.Items[2];update=(TrayRow)menu.Items[3];exit=(TrayRow)menu.Items[4];
-        writer.Click+=(s,e)=>WriteDraft(false);
+        header=(TrayRow)menu.Items[0];start=(TrayRow)menu.Items[1];
+        update=(TrayRow)menu.Items[2];exit=(TrayRow)menu.Items[3];
         start.Click+=(s,e)=>{try{Options.Startup=!Options.Startup;}catch{Tip("تنظیم اجرای خودکار ذخیره نشد.");}};
         update.Click+=(s,e)=>CheckForUpdates();
         exit.Click+=(s,e)=>{if(!busy&&!updating)ExitThread();};
         menu.Opening+=(s,e)=>{
             e.Cancel=installing;start.Checked=Options.Startup;
-            writer.Enabled=!busy;
             exit.Enabled=update.Enabled=!busy&&!updating;
         };
         art=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         icon=new NotifyIcon{Icon=art??SystemIcons.Application,ContextMenuStrip=menu,Visible=true};
         icon.MouseClick+=(s,e)=>{if(e.Button==MouseButtons.Left&&!installing)menu.Show(Cursor.Position,ToolStripDropDownDirection.AboveLeft);};
         UpdateKeys();
-        retry.Tick+=(s,e)=>{if(!installing&&(!win.Complete||!win.WritingKey))UpdateKeys();};retry.Start();
+        retry.Tick+=(s,e)=>{if(!installing&&!win.Complete)UpdateKeys();};retry.Start();
         if(updated||!win.Complete)Tip(icon.Text);
     }
     void UpdateKeys(){
         win.Register();
-        writer.Shortcut=win.WritingKey?"F11":"دستی";
-        writer.AccessibleName=writer.Text+" "+writer.Shortcut;
-        writer.Invalidate();
         header.Shortcut=win.Shortcut;
         header.AccessibleName=icon.Text="KeyFlip "+Program.Version.ToString(3)+"  |  "+(win.Shortcut.Length==0?"میان‌بر آزاد نیست":win.Shortcut);
         header.Invalidate();
@@ -213,21 +203,7 @@ internal sealed class Tray:ApplicationContext {
         }
     }
     void Tip(string text){icon.ShowBalloonTip(3000,"KeyFlip",text,ToolTipIcon.Info);}
-    async void WriteDraft(bool capture){
-        if(busy||installing)return;
-        busy=true;
-        try{
-            SmartDraft d=null;
-            if(capture){
-                try{d=await SmartDraft.Capture(win.Handle,new Target(),true);}
-                catch(Exception){/* Switch to manual entry without touching the target. */}
-            }
-            using(var editor=new Composer(d,capture))await editor.Run();
-        }catch(Exception){Tip("پنجرهٔ نگارش باز نشد.");}
-        finally{busy=false;}
-    }
     async void OnHotkey(){
-        if(win.Trigger==HotWindow.Writer){WriteDraft(true);return;}
         if(busy||installing)return;
         busy=true;
         try{

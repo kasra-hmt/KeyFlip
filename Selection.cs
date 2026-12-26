@@ -229,6 +229,25 @@ internal static class ActionEngine {
             if(!Win.Range(t.Field,out a,out b))return Selection.NeedSelection;
             if(a==b){
                 caret=a;
+                if((Win.GetWindowLongW(t.Field,-16)&4)!=0){
+                    string full=Win.ReadEdit(t.Field);
+                    bool fromFa;
+                    var map=new Layout(Options.Standard(t.HKL));
+                    string result=map.Page(full,KeyboardLanguage.IsPersian(t.HKL),Win.CapsLock,out fromFa);
+                    if(result!=null){
+                        int end=Win.Rich(t.Field)?full.Replace("\r\n","\n").Length:full.Length;
+                        if(!Win.FitsReplacement(t.Field,0,end,result))return Win.TooLong;
+                        if(!t.Same()||Win.Modifiers()||!Win.At(t.Field,caret,caret)||Win.ReadEdit(t.Field)!=full)return ChatLine.Changed;
+                        try{
+                            if(!Win.SetRange(t.Field,0,end)||!t.Same()||Win.Modifiers()||Win.ReadEdit(t.Field)!=full||
+                                !Win.At(t.Field,0,end)||!Win.Replace(t.Field,result))return ChatLine.Changed;
+                            if(ChatLine.Canonical(Win.ReadEdit(t.Field))!=ChatLine.Canonical(result))return ChatLine.Changed;
+                        }finally{
+                            if(t.Same()&&Win.At(t.Field,0,end)&&Win.ReadEdit(t.Field)==full)Win.SetRange(t.Field,caret,caret);
+                        }
+                        return await KeyboardLanguage.AfterEdit(t,fromFa,map.Standard);
+                    }
+                }
                 if(!Win.CaretLine(t.Field,caret,out a,out b))return Selection.NeedSelection;
                 if(a==b)return null;
                 if(!t.Same()||Win.Modifiers()||!Win.At(t.Field,caret,caret)||!Win.SetRange(t.Field,a,b))return Selection.NeedSelection;
@@ -240,12 +259,43 @@ internal static class ActionEngine {
             if(caret>=0&&t.Same()&&Win.At(t.Field,a,b))Win.SetRange(t.Field,caret,caret);
         }
     }
+    // Only read the document of the focused editor, never a containing web page.
+    static string PageSource(Selection pre){
+        try{
+            if(!pre.Collapsed||!pre.EditableFocus||!pre.PatternIsEditor||pre.Range==null)return null;
+            var doc=pre.Pattern.DocumentRange;
+            if(doc.CompareEndpoints(TextPatternRangeEndpoint.Start,pre.Range,TextPatternRangeEndpoint.Start)>0||
+               doc.CompareEndpoints(TextPatternRangeEndpoint.End,pre.Range,TextPatternRangeEndpoint.End)<0)return null;
+            string source=doc.GetText(250001);
+            return source!=null&&source.Length<=250000?source:null;
+        }catch(Exception){return null;}
+    }
+    static async Task<string> ApplyPage(IntPtr w,Target t,Selection pre,string source,string result,bool fromFa,bool standard){
+        if(!t.Same()||Win.Modifiers()||!await Probe(()=>pre.Same(Selection.Inspect())&&PageSource(pre)==source))return ChatLine.Changed;
+        using(var port=new WindowsChat(w,t,pre)){
+            string status;
+            try{
+                status=await port.Precise(source)?await port.ReplaceLine(source,result,fromFa,standard):ChatLine.Changed;
+            }catch(Exception){status=ChatLine.Changed;}
+            await port.RestoreTemporarySelection();
+            return status;
+        }
+    }
     static async Task<string> ConvertRange(IntPtr w,Target t,bool allowClipboard,int a,int b,bool nativeAuto,Selection first) {
         Func<Selection> inspect=()=>Selection.Inspect(t.Native?t.Field:IntPtr.Zero);
         Selection pre=await Probe(inspect);
         if(pre.Stop!=null)return pre.Stop;
         if(first!=null&&!await Probe(()=>first.Same(pre)))return ChatLine.Changed;
         if(!t.Same())return "پنجره عوض شد. متن را دوباره انتخاب کن.";
+        if(!t.Native&&allowClipboard&&pre.Collapsed&&pre.EditableFocus&&pre.PatternIsEditor){
+            string page=await Probe(()=>PageSource(pre));
+            if(page!=null){
+                bool reverse;
+                var pageMap=new Layout(Options.Standard(t.HKL));
+                string result=pageMap.Page(page,KeyboardLanguage.IsPersian(t.HKL),Win.CapsLock,out reverse);
+                if(result!=null)return await ApplyPage(w,t,pre,page,result,reverse,pageMap.Standard);
+            }
+        }
         if(!t.Native && (pre.BrowserProvider||t.Chromium())){
             if(!pre.EditableFocus||pre.Element==null)return "نشانگر را داخل کادر نوشتن بگذار و دوباره میان‌بر را بزن.";
             if(!allowClipboard)return Selection.NeedSelection;
