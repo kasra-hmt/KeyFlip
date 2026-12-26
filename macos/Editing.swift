@@ -1,11 +1,42 @@
 import Cocoa
 import ApplicationServices
 
-func convertActive(_ draft: Draft, layout: FlipLayout, reviewer: Reviewer) throws {
-    let (value, fa) = reviewer.direct(draft.part, layout: layout, activePersian: KFPersianActive(),
-                                      capsLock: NSEvent.modifierFlags.contains(.capsLock))
-    if try draft.replace(value), draft.editor.focused, !KFSwitch(fa) { throw EditProblem.language }
+/// Run recognition over a snapshot, never touching the editor from a worker thread.
+struct Correction {
+    let output: String
+    let toPersian: Bool
+    let wholePage: Bool
+
+    init(text: String, selection: NSRange, layout: FlipLayout, reviewer: Reviewer,
+         activePersian: Bool = false, capsLock: Bool = false) throws {
+        guard let range = flipRange(text, selection, smart: false) else { throw EditProblem.field }
+        if selection.length == 0,
+           let page = reviewer.page(text, layout: layout, activePersian: activePersian, capsLock: capsLock) {
+            (output, toPersian) = page
+            wholePage = true
+        } else {
+            let part = (text as NSString).substring(with: range)
+            guard !part.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw EditProblem.empty }
+            (output, toPersian) = reviewer.direct(part, layout: layout, activePersian: activePersian, capsLock: capsLock)
+            wholePage = false
+        }
+    }
 }
+
+func convertActive(_ draft: Draft, correction: Correction) throws {
+    if try draft.commit(correction), draft.editor.focused, !KFSwitch(correction.toPersian) {
+        throw EditProblem.language
+    }
+}
+
+#if KEYFLIP_TESTS
+func convertActive(_ draft: Draft, layout: FlipLayout, reviewer: Reviewer) throws {
+    let correction = try Correction(text: draft.original, selection: draft.selection, layout: layout,
+                                    reviewer: reviewer, activePersian: KFPersianActive(),
+                                    capsLock: NSEvent.modifierFlags.contains(.capsLock))
+    try convertActive(draft, correction: correction)
+}
+#endif
 
 enum EditProblem: LocalizedError {
     case field, moved, protected, empty, size, denied, failed, verify, language, clipboard
@@ -37,7 +68,7 @@ struct Draft {
     let editor: Editor
     let original: String
     let selection: NSRange
-    let span: NSRange
+    private(set) var span: NSRange
     var part: String { (original as NSString).substring(with: span) }
 
     init(_ editor: Editor, smart: Bool) throws {
@@ -47,7 +78,7 @@ struct Draft {
         guard original.utf16.count <= 250_000 else { throw EditProblem.size }
         guard let range = flipRange(original, selection, smart: smart) else { throw EditProblem.field }
         span = range
-        guard !part.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw EditProblem.empty }
+        guard selection.length == 0 || !part.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw EditProblem.empty }
         guard !part.contains("\u{fffc}") else { throw EditProblem.size }
     }
 
@@ -57,6 +88,15 @@ struct Draft {
     }
 
     var current: Bool { same(selection) }
+
+    @discardableResult
+    func commit(_ correction: Correction) throws -> Bool {
+        guard !correction.wholePage || (selection.length == 0 && !original.contains("\u{fffc}") &&
+              !original.contains("\u{fffd}")) else { throw EditProblem.field }
+        var target = self
+        if correction.wholePage { target.span = NSRange(location: 0, length: original.utf16.count) }
+        return try target.replace(correction.output)
+    }
 
     @discardableResult
     func replace(_ replacement: String) throws -> Bool {
