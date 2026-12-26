@@ -366,6 +366,67 @@ final class Reviewer {
         return (Self.apply(text, changes) ?? text, target)
     }
 
+    /// Only expand when every nonblank line strongly supports the same direction.
+    /// Keep exact UTF-16 line boundaries, including trailing blank lines and CRLF.
+    func page(_ text: String, layout: FlipLayout, activePersian: Bool = false,
+              capsLock: Bool = false) -> (String, Bool)? {
+        let source = text as NSString
+        guard source.length >= 80, source.length <= 250_000,
+              !text.contains("\u{fffc}"), !text.contains("\u{fffd}"),
+              !text.contains("```"), !text.contains("~~~") else { return nil }
+
+        func counts(_ value: String) -> (fa: Int, en: Int) {
+            var fa = 0, en = 0
+            for scalar in value.unicodeScalars {
+                if latinLetter(scalar) { en += 1 }
+                else if (0x600...0x6ff).contains(scalar.value),
+                        CharacterSet.letters.contains(scalar),
+                        !CharacterSet.nonBaseCharacters.contains(scalar) { fa += 1 }
+            }
+            return (fa, en)
+        }
+        let result = NSMutableString(capacity: source.length)
+        var direction: Bool?
+        var lines = 0, total = 0, start = 0
+        // Cache by bytes so canonically equivalent spellings cannot replace each other.
+        var cache = [Data: String]()
+        while start < source.length {
+            var end = start
+            while end < source.length && !lineBreak(source.character(at: end)) { end += 1 }
+            if start == 0 && end == source.length { return nil }
+            let line = source.substring(with: NSRange(location: start, length: end - start))
+            if line.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                result.append(line)
+            } else {
+                let old = counts(line)
+                let letters = old.fa + old.en
+                guard letters > 0, max(old.fa, old.en) * 10 >= letters * 7 else { return nil }
+                let toPersian = old.en > old.fa
+                guard direction == nil || direction == toPersian else { return nil }
+                let key = Data(line.utf8)
+                if let cached = cache[key] {
+                    result.append(cached)
+                } else {
+                    let output = direct(line, layout: layout, activePersian: activePersian, capsLock: capsLock).0
+                    let new = counts(output)
+                    let changed = toPersian ? min(old.en - new.en, new.fa - old.fa)
+                                             : min(old.fa - new.fa, new.en - old.en)
+                    guard changed * 10 >= letters * 7 else { return nil }
+                    if cache.count < 128 { cache[key] = output }
+                    result.append(output)
+                }
+                direction = toPersian
+                lines += 1
+                total += letters
+            }
+            start = end
+            while start < source.length && lineBreak(source.character(at: start)) { start += 1 }
+            result.append(source.substring(with: NSRange(location: end, length: start - end)))
+        }
+        guard lines >= 2, total >= 80, let direction = direction, result.length <= 250_000 else { return nil }
+        return (result as String, direction)
+    }
+
     private struct Match {
         var item: Suggestion
         let rank: Int

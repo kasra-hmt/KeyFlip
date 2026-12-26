@@ -79,7 +79,7 @@ final class KeyFlipApp: NSObject, NSApplicationDelegate {
         }
         _ = add("KeyFlip \(version)   •   فارسی و English")
         status = add("")
-        _ = add("اصلاح خودکار انتخاب یا خط جاری")
+        _ = add("اصلاح خودکار انتخاب، خط یا متن یک‌دست")
         menu.addItem(.separator())
         _ = add("بررسی دسترسی مک…", #selector(access))
         _ = add("بررسی به‌روزرسانی…", #selector(checkUpdate(_:)))
@@ -213,7 +213,16 @@ final class KeyFlipApp: NSObject, NSApplicationDelegate {
                     guard ProcessInfo.processInfo.systemUptime < deadline, draft.editor.focused else { return }
                     try await Task.sleep(nanoseconds: 15_000_000)
                 }
-                try convertActive(draft, layout: FlipLayout(overrides: KFKeyboardMapping()), reviewer: dictionary())
+                let text = draft.original, selection = draft.selection
+                let layout = FlipLayout(overrides: KFKeyboardMapping())
+                let reviewer = try dictionary()
+                let active = KFPersianActive(), caps = NSEvent.modifierFlags.contains(.capsLock)
+                let correction = try await Task.detached(priority: .userInitiated) {
+                    try Correction(text: text, selection: selection, layout: layout,
+                                   reviewer: reviewer, activePersian: active, capsLock: caps)
+                }.value
+                guard draft.current, !KFShortcutHeld() else { return }
+                try convertActive(draft, correction: correction)
             } catch EditProblem.denied { access() }
             catch EditProblem.empty, EditProblem.protected, EditProblem.moved { return }
             catch { showNotice(error.localizedDescription) }

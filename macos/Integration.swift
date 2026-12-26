@@ -198,6 +198,29 @@ func integration() throws {
     try part.replace(layout.flip(part.part).0)
     precondition(box.string == "🙂 abc hello keep")
     let words = try Reviewer(data: data)
+    for (bad, good) in [("sghl o,f isjd", "سلام خوب هستی"), ("اثممخ صخقمی", "hello world")] {
+        let page = String(repeating: bad + "\n", count: 30)
+        box.string = page
+        box.setSelectedRange(NSRange(location: page.utf16.count, length: 0))
+        let captured = try Draft(editor, smart: false)
+        let plan = try Correction(text: captured.original, selection: captured.selection, layout: layout, reviewer: words)
+        precondition(plan.wholePage)
+        box.setSelectedRange(NSRange(location: 0, length: 1))
+        do { try captured.commit(plan); fatalError("page after selection change") } catch EditProblem.moved {}
+        precondition(box.string == page)
+        box.setSelectedRange(captured.selection)
+        try captured.commit(plan)
+        precondition(box.string == String(repeating: good + "\n", count: 30))
+        box.string = page
+        let range = NSRange(location: 0, length: bad.utf16.count)
+        box.setSelectedRange(range)
+        let chosen = try Draft(editor, smart: false)
+        let partial = try Correction(text: chosen.original, selection: chosen.selection, layout: layout, reviewer: words)
+        precondition(!partial.wholePage)
+        try chosen.commit(partial)
+        precondition(box.string == good + page.dropFirst(bad.count))
+    }
+    print("PASS AppKit whole-page corrections in both directions, stale caret and explicit selections")
     let value = "sghl 🙂 sghl"
     precondition(words.direct(value, layout: layout).0 == "سلام 🙂 سلام")
     print("PASS real AppKit NSTextView line, selection, adjacent text, emoji and automatic correction")
