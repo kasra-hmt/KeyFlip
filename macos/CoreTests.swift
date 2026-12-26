@@ -59,6 +59,40 @@ func coreTests(data: URL, fixture: URL) throws {
         let output = reviewer.direct(text, layout: map, activePersian: true, capsLock: caps).0
         try check(output.utf16.elementsEqual(expected.utf16), label + " got " + String(output.prefix(100)))
     }
+    let pages = try String(contentsOf: fixture.deletingLastPathComponent().appendingPathComponent("pages.tsv"), encoding: .utf8)
+    for row in pages.split(whereSeparator: \.isNewline) {
+        let cells = row.components(separatedBy: "\t")
+        guard cells.count == 3, let repetitions = Int(cells[0]), (2...1000).contains(repetitions)
+            else { throw CheckFailure(description: "Invalid page fixture") }
+        let input = String(repeating: cells[1] + "\n", count: repetitions)
+        let expected = String(repeating: cells[2] + "\n", count: repetitions)
+        for start in [0, input.utf16.count] {
+            let item = try Correction(text: input, selection: NSRange(location: start, length: 0),
+                                      layout: layout, reviewer: reviewer)
+            try check(item.wholePage && item.output.utf16.elementsEqual(expected.utf16), "shared whole page \(row)")
+        }
+        let selection = try Correction(text: input, selection: NSRange(location: 0, length: cells[1].utf16.count),
+                                       layout: layout, reviewer: reviewer)
+        try check(!selection.wholePage && selection.output == cells[2], "selection overrides page")
+    }
+    let long = String(repeating: "sghl nkdh\r\n", count: 10)
+    let variants = long + "\n  \rsghl\u{0085}sghl\u{2028}sghl\u{2029}"
+    let desired = variants.replacingOccurrences(of: "sghl", with: "سلام").replacingOccurrences(of: "nkdh", with: "دنیا")
+    let converted = reviewer.page(variants, layout: layout)
+    try check(converted?.0.utf16.elementsEqual(desired.utf16) == true && converted?.1 == true, "mixed separators")
+    let limit = String(repeating: "sghl\n", count: 50_000)
+    try check(reviewer.page(limit, layout: layout)?.0 == String(repeating: "سلام\n", count: 50_000), "250k input")
+    try check(reviewer.page(limit + " ", layout: layout) == nil, "250k input bound")
+    try check(reviewer.page(long, layout: layout) != nil, "80 letters qualifies")
+    try check(reviewer.page(String(long.dropLast(6)), layout: layout) == nil, "under 80 letters")
+    for guardLine in ["سلام دنیا", "hello world", "اثممخ صخقمی", "sghl systemctl status", "123", "…",
+                      "\u{fffc} sghl", "\u{fffd} sghl", "~~~sghl"] {
+        let mixed = long + guardLine
+        let scope = try Correction(text: mixed, selection: NSRange(location: 2, length: 0),
+                                   layout: layout, reviewer: reviewer)
+        try check(!scope.wholePage && scope.output == "سلام دنیا", "current line only with \(guardLine)")
+    }
+    print("PASS page selection priority, 30 and 300 lines, mixed directions, blank last line, 250k limit")
     let samples = try String(contentsOf: fixture.deletingLastPathComponent().appendingPathComponent("automatic.tsv"), encoding: .utf8)
     let pairs = samples.split(whereSeparator: { $0.isNewline })
     try check(!pairs.isEmpty, "shared automatic examples")

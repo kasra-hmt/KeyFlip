@@ -26,7 +26,7 @@
 
 ## امتحان کن
 
-میان‌برهای <bdi>F10</bdi> و <bdi>Control+Option+K</bdi> یک کار انجام می‌دهند. کلیدها را بزن و رها کن. اگر متنی را انتخاب کرده‌ای، برنامه همان بخش را اصلاح می‌کند. در غیر این صورت خط جاری را بررسی می‌کند. برای چند خط، همهٔ خط‌های مورد نظر را انتخاب کن. برنامه پنجرهٔ بازبینی نشان نمی‌دهد.
+میان‌برهای <bdi>F10</bdi> و <bdi>Control+Option+K</bdi> یک کار انجام می‌دهند. کلیدها را بزن و رها کن. اگر متنی را انتخاب کرده‌ای، برنامه همان بخش را اصلاح می‌کند. بدون انتخاب، اگر حداقل دو خط غیرخالی و در مجموع ۸۰ حرف فارسی یا انگلیسی نوشته باشی و در هر خط حداقل ۷۰ درصد حروف در یک جهت اصلاح شوند، برنامه همهٔ متن کادر را یکجا اصلاح می‌کند. حتی اگر نشانگر در آخرین خط خالی باشد این روش کار می‌کند. در باقی موارد فقط خط جاری بررسی می‌شود. برای کنترل دقیق محدوده، همان بخش را انتخاب کن. برنامه پنجرهٔ بازبینی نشان نمی‌دهد.
 
 در جملهٔ «سلام دخفثس رو پیدا کن» فقط «دخفثس» به <bdi>notes</bdi> تبدیل می‌شود. در متن ترکیبی برنامه تلاش می‌کند واژه‌های درست، نشانی‌ها و دستورهایی مثل <bdi>systemctl status</bdi> را حفظ کند. تشخیص محلی است و ممکن است در نام‌های خاص اشتباه کند. برای بازگشت از <bdi>⌘Z</bdi> در برنامه‌های سازگار استفاده کن.
 
@@ -56,6 +56,8 @@ bash macos/build.sh
 The script runs the converter and AppKit tests, builds both CPU architectures, verifies an ad hoc signature and checks the application again after extracting the archive. The resulting ZIP is in `macos/dist`. An ad hoc signature does not provide Apple Developer ID verification or notarization.
 
 The hosted test creates its own AppKit window in a separate process on a disposable GitHub runner. With Accessibility permission, it exercises edits through macOS and checks F10, Control+Option+K, repeated correction and input source changes when available. The shared examples in `tests/automatic.tsv` verify that a second pass preserves the result. It does not configure the keyboard or type into another application on a local developer's Mac.
+
+With no selection, a full page is eligible only when at least two nonempty lines and 80 letters are present, and every nonblank line supports the same direction with at least 70% script change. Mixed content falls back to the current line. Explicit selections always win. The app checks up to 250,000 UTF-16 units and rejects stale text or selections. The shared fixtures in `tests/pages.tsv` and an AppKit text view cover both directions and trailing blank lines.
 
 The writing assistant is disabled and excluded from the build. Carbon tests assert that only the two correction shortcuts register and events for the retired command are ignored. Check the job log for any skipped Accessibility tests.
 
