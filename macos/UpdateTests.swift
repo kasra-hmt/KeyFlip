@@ -60,8 +60,8 @@ func updateTests(archive: URL) throws {
     try expect(MacRestart.readiness(2, legacy: true) == 6, "missing F10 must trigger legacy rollback")
     try expect(MacRestart.readiness(1, legacy: true) == 7, "F10 includes automatic review")
     try expect(MacRestart.readiness(1, legacy: false) == 1, "missing backup reported to modern clients")
-    try expect(MacRestart.readiness(7, legacy: false) == 7, "F11 must survive an update")
-    try expect(MacRestart.readiness(4, legacy: true) == 0, "F11 is not a layout shortcut")
+    try expect(MacRestart.readiness(7, legacy: false) == 7, "Control+Option+J must survive an update")
+    try expect(MacRestart.readiness(4, legacy: true) == 0, "Control+Option+J is not a layout shortcut")
     try expect(MacRestart.launch(fixture, preserving: 7, legacy: true) != nil, "1.4.9 parent readiness")
     print("PASS restart readiness pipe and lost shortcut rejection")
 

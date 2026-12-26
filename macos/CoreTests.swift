@@ -82,19 +82,19 @@ func coreTests(data: URL, fixture: URL) throws {
     try check(layout.flip("ث\u{652}").0 == "eQ", "reverse combining mark")
 
     let draft = "🙂\r\nsghl\r\nخوب"
-    func span(_ start: Int, _ length: Int = 0, smart: Bool = false) -> NSRange? {
-        flipRange(draft, NSRange(location: start, length: length), smart: smart)
+    func span(_ start: Int, _ length: Int = 0, selectionOnly: Bool = false) -> NSRange? {
+        flipRange(draft, NSRange(location: start, length: length), selectionOnly: selectionOnly)
     }
     for caret in [4, 6, 8, 9] {
         try check(span(caret) == NSRange(location: 4, length: 4), "line at UTF-16 offset \(caret)")
     }
     try check(span(13) == NSRange(location: 10, length: 3), "final line")
-    try check(span(0, 6, smart: true) == NSRange(location: 0, length: 6), "selected text wins")
-    try check(span(7, smart: true) == NSRange(location: 0, length: 13), "whole draft")
+    try check(span(0, 6, selectionOnly: true) == NSRange(location: 0, length: 6), "selected text wins")
+    try check(span(7, selectionOnly: true) == nil, "no selection must not capture the draft")
     try check(span(1) == nil && span(0, 1) == nil, "no split surrogate")
     try check(span(NSNotFound) == nil && span(2, Int.max) == nil && span(-1) == nil, "invalid ranges")
-    try check(flipRange("\n", NSRange(location: 1, length: 0), smart: false)?.length == 0, "blank line")
-    try check(flipRange("a\u{2028}b\u{2029}c", NSRange(location: 2, length: 0), smart: false)
+    try check(flipRange("\n", NSRange(location: 1, length: 0), selectionOnly: false)?.length == 0, "blank line")
+    try check(flipRange("a\u{2028}b\u{2029}c", NSRange(location: 2, length: 0), selectionOnly: false)
               == NSRange(location: 2, length: 1), "Unicode line breaks")
 
     let reviewer = try Reviewer(data: data)

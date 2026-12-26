@@ -17,11 +17,11 @@ cp ../data/{fa,en,ATTRIBUTION}.txt ../linux/extra-{fa,en}.txt "$data/"
     base64 < ../data/writing.tsv | tr -d '\r\n'
     printf '"\n'
 } > "$work/WritingRules.swift"
-sources=(Core.swift Editing.swift "$work/WritingRules.swift" Writing.swift WritingPanel.swift Update.swift App.swift main.swift)
+sources=(Core.swift Editing.swift "$work/WritingRules.swift" Writing.swift Model.swift WritingPanel.swift Update.swift App.swift main.swift)
 opts=(-swift-version 5 -import-objc-header Bridge.h -framework AppKit -framework Carbon -framework ApplicationServices -framework ServiceManagement)
 echo "Testing on $(uname -m) / $(sw_vers -productVersion)"
 xcrun clang -fobjc-arc -DKEYFLIP_TESTS -c Bridge.m -o "$work/test.o"
-xcrun swiftc "${opts[@]}" -D KEYFLIP_TESTS "${sources[@]}" CoreTests.swift UpdateTests.swift Integration.swift "$work/test.o" -o "$work/check"
+xcrun swiftc "${opts[@]}" -D KEYFLIP_TESTS "${sources[@]}" CoreTests.swift UpdateTests.swift ModelTests.swift Integration.swift "$work/test.o" -o "$work/check"
 "$work/check" "$data" ../tests/KeyFlip-Test-30.html
 echo "Building app resources"
 xcrun swift Icon.swift "$work/Icon.iconset"
@@ -39,7 +39,7 @@ echo "Checking universal application and ad hoc signature"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --strict --verbose=2 "$app"
 "$exe" --self-check
-zipfile="$PWD/dist/KeyFlip-macOS-1.6.0.zip"
+zipfile="$PWD/dist/KeyFlip-macOS-1.7.0.zip"
 ditto -c -k --norsrc --keepParent "$app" "$zipfile"
 ditto -x -k "$zipfile" "$work/unpacked"
 echo "Verifying the extracted application"

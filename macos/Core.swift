@@ -111,11 +111,11 @@ private func lineBreak(_ unit: unichar) -> Bool {
 }
 
 /// Accessibility and Cocoa use UTF-16 offsets. Preserve every line separator.
-func flipRange(_ text: String, _ selection: NSRange, smart: Bool) -> NSRange? {
+func flipRange(_ text: String, _ selection: NSRange, selectionOnly: Bool) -> NSRange? {
     let source = text as NSString
     guard valid(selection, in: source) else { return nil }
     if selection.length > 0 { return selection }
-    if smart { return NSRange(location: 0, length: source.length) }
+    if selectionOnly { return nil }
     var start = selection.location
     if start > 0 && start < source.length && source.character(at: start - 1) == 13 &&
         source.character(at: start) == 10 { start -= 1 }

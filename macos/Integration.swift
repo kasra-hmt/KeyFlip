@@ -45,7 +45,7 @@ private func sendKey(_ key: CGKeyCode, to field: FrontEditor, fn: Bool = false, 
     }
 }
 
-private func pumpHotKey(_ field: FrontEditor, backup: Bool) throws {
+private func pumpHotKey(_ field: FrontEditor, backup: Bool, writing: Bool = false) throws {
     events.removeAll()
     for fn in (backup ? [false] : [true, false]) {
         var sent = false
@@ -54,7 +54,7 @@ private func pumpHotKey(_ field: FrontEditor, backup: Bool) throws {
         let timer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { t in
             if !sent {
                 sent = true
-                do { try sendKey(backup ? 40 : 109, to: field, fn: fn, backup: backup) } catch { failure = error }
+                do { try sendKey(writing ? 38 : (backup ? 40 : 109), to: field, fn: fn, backup: backup) } catch { failure = error }
             }
             if failure != nil || (!events.isEmpty && !KFShortcutHeld()) || Date().timeIntervalSince(start) > 2 {
                 t.invalidate()
@@ -74,10 +74,10 @@ private func pumpHotKey(_ field: FrontEditor, backup: Bool) throws {
         print("FAIL macOS did not deliver the simulated shortcut. A Carbon-only test is insufficient.")
         throw EditProblem.failed
     }
-    guard events == [backup ? 2 : 1], !KFShortcutHeld(), eventPID == field.pid, field.focused else { throw EditProblem.moved }
+    guard events == [writing ? 3 : (backup ? 2 : 1)], !KFShortcutHeld(), eventPID == field.pid, field.focused else { throw EditProblem.moved }
 }
 
-private func externalEditing(_ reviewer: Reviewer) throws {
+private func externalEditing(_ reviewer: Reviewer, writingKey: Bool) throws {
     guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true",
           AXIsProcessTrusted() else { print("SKIP external editor without hosted AX trust"); return }
     NSApp.finishLaunching()
@@ -104,7 +104,7 @@ private func externalEditing(_ reviewer: Reviewer) throws {
             guard range.location != NSNotFound, editor.select(range) else { throw EditProblem.failed }
         }
         try pumpHotKey(editor, backup: index == 1)
-        let draft = try Draft(editor, smart: false)
+        let draft = try Draft(editor, selectionOnly: false)
         print("Shortcut reached registered handler for expected process, selected length \(draft.selection.length)")
         let map = FlipLayout(overrides: KFKeyboardMapping())
         do {
@@ -137,16 +137,22 @@ private func externalEditing(_ reviewer: Reviewer) throws {
     }
     try pumpHotKey(editor, backup: true)
     let before = try editor.state().0
-    try convertActive(Draft(editor, smart: false), layout: FlipLayout(overrides: KFKeyboardMapping()), reviewer: reviewer)
+    try convertActive(Draft(editor, selectionOnly: false), layout: FlipLayout(overrides: KFKeyboardMapping()), reviewer: reviewer)
     guard try editor.state().0 == before else { throw EditProblem.verify }
     print("PASS cross-process F10 and Control+Option+K, real selection, real line, repeated correction, adjacent text preserved")
-    let writingDraft = try Draft(editor, smart: true)
-    guard writingDraft.part == before, writingDraft.current else { throw EditProblem.verify }
+    guard editor.select(NSRange(location: 0, length: 0)) else { throw EditProblem.failed }
+    do { _ = try Draft(editor, selectionOnly: true); fatalError("captured without selection") }
+    catch EditProblem.empty {}
     guard editor.select(NSRange(location: 0, length: 5)) else { throw EditProblem.failed }
-    do { try writingDraft.replace("wrong"); fatalError("stale F11 selection") } catch EditProblem.moved {}
-    try Draft(editor, smart: true).replace("First")
+    if writingKey { try pumpHotKey(editor, backup: true, writing: true) }
+    let writingDraft = try Draft(editor, selectionOnly: true)
+    guard writingDraft.part == "first", writingDraft.current else { throw EditProblem.verify }
+    guard editor.select(NSRange(location: 0, length: 4)) else { throw EditProblem.failed }
+    do { try writingDraft.replace("wrong"); fatalError("stale selection") } catch EditProblem.moved {}
+    guard editor.select(NSRange(location: 0, length: 5)) else { throw EditProblem.failed }
+    try Draft(editor, selectionOnly: true).replace("First")
     guard try editor.state().0 == "First" + before.dropFirst(5) else { throw EditProblem.verify }
-    print("PASS external F11 draft scope, changed selection rejected, selected replacement only")
+    print("PASS external writing shortcut, changed selection rejected, selected replacement only")
 }
 
 private final class FakeEditor: Editor {
@@ -172,6 +178,7 @@ func integration() throws {
     let data = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
     let fixture = URL(fileURLWithPath: CommandLine.arguments[2])
     try coreTests(data: data, fixture: fixture)
+    try modelTests()
     let tab = KFKeyboardMapping()
     print("System Persian mapping count \(tab.count)")
     let layout = FlipLayout(overrides: tab)
@@ -182,11 +189,10 @@ func integration() throws {
     let writer = try Writer()
     box.string = "start\nPlease check teh file.\nfinish"
     box.setSelectedRange(NSRange(location: 10, length: 0))
-    let whole = try Draft(editor, smart: true)
-    precondition(whole.part == box.string)
+    do { _ = try Draft(editor, selectionOnly: true); fatalError("unexpected whole draft") }
+    catch EditProblem.empty {}
     box.setSelectedRange((box.string as NSString).range(of: "Please check teh file."))
-    precondition(!whole.current)
-    let selected = try Draft(editor, smart: true)
+    let selected = try Draft(editor, selectionOnly: true)
     let proposed = writer.suggest(selected.part, style: .polish, email: false)
     MainActor.assumeIsolated {
         WritingPanel(writer: writer, draft: selected).testControls()
@@ -194,15 +200,15 @@ func integration() throws {
     precondition(selected.current && selected.part == "Please check teh file.")
     try selected.replace(proposed.body)
     precondition(box.string == "start\nPlease check the file.\nfinish")
-    print("PASS AppKit F11 draft scope, unmodified preview and selection-only apply")
+    print("PASS AppKit Control+Option+J draft scope, unmodified preview and selection-only apply")
     box.string = "اول\nsghl o,f isjd\nپایان"
     box.setSelectedRange(NSRange(location: 6, length: 0))
-    let line = try Draft(editor, smart: false)
+    let line = try Draft(editor, selectionOnly: false)
     try line.replace(layout.flip(line.part).0)
     precondition(box.string == "اول\nسلام خوب هستی\nپایان")
     box.string = "🙂 abc اثممخ keep"
     box.setSelectedRange((box.string as NSString).range(of: "اثممخ"))
-    let part = try Draft(editor, smart: false)
+    let part = try Draft(editor, selectionOnly: false)
     try part.replace(layout.flip(part.part).0)
     precondition(box.string == "🙂 abc hello keep")
     let words = try Reviewer(data: data)
@@ -210,7 +216,7 @@ func integration() throws {
     precondition(words.direct(value, layout: layout).0 == "سلام 🙂 سلام")
     print("PASS real AppKit NSTextView line, selection, adjacent text, emoji and automatic correction")
     let fake = FakeEditor()
-    let stale = try Draft(fake, smart: false)
+    let stale = try Draft(fake, selectionOnly: false)
     fake.value = "other"
     do { try stale.replace("سلام"); fatalError("accepted stale text") } catch EditProblem.moved {}
     fake.value = "sghl"
@@ -219,7 +225,7 @@ func integration() throws {
     precondition(fake.writes == 0)
     fake.loseFocus = false
     fake.focused = true
-    try Draft(fake, smart: false).replace("سلام")
+    try Draft(fake, selectionOnly: false).replace("سلام")
     precondition(fake.writes == 1 && fake.value == "سلام")
     print("PASS stale text, focus change and verified paste fallback model")
     let mask = KFInstall { key, pid in events.append(key); eventPID = pid }
@@ -227,7 +233,7 @@ func integration() throws {
     print("Carbon registered shortcut mask \(mask) of 7")
     precondition(mask & 3 == 3)
     let commands: [Int32] = mask & 4 == 0 ? [1, 2] : [1, 2, 3]
-    if mask & 4 == 0 { print("SKIP F11 occupied by system or another app, manual writing remains available") }
+    if mask & 4 == 0 { print("SKIP Control+Option+J occupied by system or another app, manual writing remains available") }
     for command in commands {
         precondition(KFTestEvent(command, true))
         precondition(KFShortcutHeld())
@@ -239,5 +245,5 @@ func integration() throws {
     precondition(!KFTestEvent(4, true))
     print("PASS Carbon commands \(commands), release and repeat filtering")
     print("Accessibility trust on this runner: \(AXIsProcessTrusted())")
-    try externalEditing(words)
+    try externalEditing(words, writingKey: mask & 4 != 0)
 }

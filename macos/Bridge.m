@@ -29,7 +29,7 @@ static OSStatus onKey(EventHandlerCallRef handlerRef, EventRef event, void *ctx)
     }
     if (held[index]) return noErr;
     held[index] = true;
-    if (index == 1 && NSWorkspace.sharedWorkspace.isVoiceOverEnabled) return eventNotHandledErr;
+    if (index > 0 && NSWorkspace.sharedWorkspace.isVoiceOverEnabled) return eventNotHandledErr;
     // Do not start a conversion if Shift is held when Carbon delivers the event.
     if (NSEvent.modifierFlags & NSEventModifierFlagShift) return eventNotHandledErr;
     pid_t pid = NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
@@ -53,12 +53,12 @@ int KFInstall(KFFunction callback) {
                               { kEventClassKeyboard, kEventHotKeyReleased }};
     if (!handler && InstallApplicationEventHandler(&onKey, 2, events, NULL, &handler) != noErr) return 0;
     action = callback;
-    const UInt32 codes[shortcutCount] = {kVK_F10, kVK_ANSI_K, kVK_F11};
-    const UInt32 mods[shortcutCount] = {0, controlKey | optionKey, 0};
+    const UInt32 codes[shortcutCount] = {kVK_F10, kVK_ANSI_K, kVK_ANSI_J};
+    const UInt32 mods[shortcutCount] = {0, controlKey | optionKey, controlKey | optionKey};
     int mask = 0;
     for (int i = 0; i < shortcutCount; i++) {
-        // Control+Option+K belongs to Keyboard Help while VoiceOver is active.
-        if (i == 1 && NSWorkspace.sharedWorkspace.isVoiceOverEnabled) {
+        // Leave both Control+Option chords to VoiceOver while it is active.
+        if (i > 0 && NSWorkspace.sharedWorkspace.isVoiceOverEnabled) {
             if (keys[i]) UnregisterEventHotKey(keys[i]);
             keys[i] = NULL;
             held[i] = false;

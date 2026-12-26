@@ -49,7 +49,7 @@ final class KeyFlipApp: NSObject, NSApplicationDelegate {
     private func registerKeys() {
         guard !installing else { return }
         shortcutMask = KFInstall { key, pid in KeyFlipApp.shared.handle(pid: pid, writing: key == 3) }
-        writing.title = shortcutMask & 4 == 0 ? "دستیار نگارش…  (F11 در دسترس نیست)" : "دستیار نگارش…   F11"
+        writing.title = shortcutMask & 4 == 0 ? "ترجمه و نگارش…  (دستی)" : "ترجمه و نگارش…   ⌃⌥J"
         let keys = ["F10", "Control + Option + K"].enumerated()
             .filter { shortcutMask & (1 << $0.offset) != 0 }.map { $0.element }
         status.title = keys.isEmpty ? "در انتظار میان‌بر آزاد" : keys.joined(separator: "    /    ")
@@ -80,7 +80,7 @@ final class KeyFlipApp: NSObject, NSApplicationDelegate {
         status = add("")
         _ = add("اصلاح خودکار انتخاب یا خط جاری")
         menu.addItem(.separator())
-        writing = add("دستیار نگارش…", #selector(openWriting))
+        writing = add("ترجمه و نگارش…", #selector(openWriting))
         _ = add("بررسی دسترسی مک…", #selector(access))
         _ = add("بررسی به‌روزرسانی…", #selector(checkUpdate(_:)))
         let auto = add("اجرا هنگام ورود", #selector(login(_:)))
@@ -215,7 +215,7 @@ final class KeyFlipApp: NSObject, NSApplicationDelegate {
                     draft = nil
                 } else {
                     do {
-                        let captured = try Draft(FrontEditor(pid: pid), smart: writing)
+                        let captured = try Draft(FrontEditor(pid: pid), selectionOnly: writing)
                         draft = writing && captured.part.utf16.count > Writer.limit ? nil : captured
                     } catch EditProblem.moved { return }
                     catch where writing { draft = nil }
