@@ -40,13 +40,12 @@ struct Draft {
     let span: NSRange
     var part: String { (original as NSString).substring(with: span) }
 
-    init(_ editor: Editor, selectionOnly: Bool) throws {
+    init(_ editor: Editor, smart: Bool) throws {
         guard editor.focused else { throw EditProblem.moved }
         self.editor = editor
         (original, selection) = try editor.state()
-        guard !selectionOnly || selection.length > 0 else { throw EditProblem.empty }
         guard original.utf16.count <= 250_000 else { throw EditProblem.size }
-        guard let range = flipRange(original, selection, selectionOnly: selectionOnly) else { throw EditProblem.field }
+        guard let range = flipRange(original, selection, smart: smart) else { throw EditProblem.field }
         span = range
         guard !part.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw EditProblem.empty }
         guard !part.contains("\u{fffc}") else { throw EditProblem.size }

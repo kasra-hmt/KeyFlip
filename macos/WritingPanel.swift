@@ -7,8 +7,8 @@ private final class WritingWindow: NSPanel {
            let view = firstResponder as? NSTextView {
             switch event.charactersIgnoringModifiers {
             case "a": view.selectAll(nil)
-            case "c": if !view.isFieldEditor { view.copy(nil) }
-            case "x": if !view.isFieldEditor { view.cut(nil) }
+            case "c": view.copy(nil)
+            case "x": view.cut(nil)
             case "v": view.pasteAsPlainText(nil)
             case "z": view.undoManager?.undo()
             default: return super.performKeyEquivalent(with: event)
@@ -21,12 +21,12 @@ private final class WritingWindow: NSPanel {
 
 @MainActor
 final class WritingPanel: NSObject, NSTextViewDelegate, NSWindowDelegate {
-    private let window = WritingWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 642),
+    private let window = WritingWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 568),
                                        styleMask: [.titled, .closable], backing: .buffered, defer: false)
     private let writer: Writer
     private var draft: Draft?
-    private let input = textPane(100, editable: true)
-    private let output = textPane(132, editable: true)
+    private let input = textPane(124, editable: true)
+    private let output = textPane(156, editable: true)
     private let styles = NSSegmentedControl(labels: ["ویرایش", "رسمی", "صمیمی", "کوتاه", "پیگیری"],
                                              trackingMode: .selectOne, target: nil, action: nil)
     private let email = NSButton(checkboxWithTitle: "سلام و پایان ایمیل", target: nil, action: nil)
@@ -35,16 +35,7 @@ final class WritingPanel: NSObject, NSTextViewDelegate, NSWindowDelegate {
     private let apply = NSButton(title: "جایگزینی", target: nil, action: nil)
     private let copyBody = NSButton(title: "کپی متن", target: nil, action: nil)
     private let copyTitle = NSButton(title: "کپی موضوع", target: nil, action: nil)
-    private let service = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let language = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let secret = NSSecureTextField(frame: .zero)
-    private let privacy = NSTextField(labelWithString: "")
-    private let translate = NSButton(title: "ترجمه", target: nil, action: nil)
-    private let rewrite = NSButton(title: "بازنویسی", target: nil, action: nil)
-    private let stop = NSButton(title: "توقف", target: nil, action: nil)
-    private var work: Task<Void, Never>?
-    private var generation = 0
-    private let refresh = NSButton(title: "پیشنهاد آفلاین", target: nil, action: nil)
+    private let refresh = NSButton(title: "بازسازی پیشنهاد", target: nil, action: nil)
     private var requested = false
     private var edited = false
     private var pending = false
@@ -56,7 +47,7 @@ final class WritingPanel: NSObject, NSTextViewDelegate, NSWindowDelegate {
         self.draft = draft
         super.init()
         multiline = (draft?.editor as? FrontEditor)?.acceptsParagraphs ?? false
-        window.title = "KeyFlip   •   ترجمه و نگارش"
+        window.title = "KeyFlip   •   دستیار نگارش"
         window.isReleasedWhenClosed = false
         window.hidesOnDeactivate = false
         window.delegate = self
@@ -76,39 +67,21 @@ final class WritingPanel: NSObject, NSTextViewDelegate, NSWindowDelegate {
             label.alignment = .right
             place(label, 270, y, 306, 22)
         }
-        caption(draft == nil ? "متن را اینجا وارد کنید" : "متن انتخاب‌شده", 602)
-        let shortcut = NSTextField(labelWithString: "KeyFlip  •  ⌃⌥J")
-        shortcut.textColor = .secondaryLabelColor
-        place(shortcut, 24, 602, 220, 20)
-        place(input.0, 24, 494, 552, 100)
+        caption(draft == nil ? "متن را اینجا وارد کنید" :
+                (draft!.selection.length == 0 ? "تمام متن کادر" : "متن انتخاب‌شده"), 528)
+        let privacy = NSTextField(labelWithString: "پردازش روی مک  •  بدون ارسال")
+        privacy.textColor = .secondaryLabelColor
+        place(privacy, 24, 528, 224, 20)
+        place(input.0, 24, 396, 552, 124)
         styles.selectedSegment = 0
         styles.target = self
         styles.action = #selector(changed)
         for index in 0..<styles.segmentCount { styles.setWidth(74, forSegment: index) }
-        place(styles, 192, 451, 388, 34)
-        button(email, 24, 452, 166, #selector(changed))
-        service.addItems(withTitles: ["Ollama • محلی", "OpenAI • آنلاین"])
-        service.selectItem(at: 0)
-        service.target = self
-        service.action = #selector(providerChanged)
-        service.setAccessibilityLabel("سرویس ترجمه و بازنویسی")
-        place(service, 20, 411, 166, 30)
-        secret.placeholderString = "OpenAI API key  •  فقط این پنجره"
-        secret.setAccessibilityLabel("کلید OpenAI")
-        place(secret, 194, 416, 380, 24)
-        privacy.alignment = .right
-        privacy.font = .systemFont(ofSize: 12)
-        place(privacy, 24, 388, 552, 22)
-        language.addItems(withTitles: ["فارسی ↔ انگلیسی", "به فارسی", "به انگلیسی"])
-        language.selectItem(at: 0)
-        language.setAccessibilityLabel("زبان مقصد ترجمه")
-        place(language, 406, 349, 174, 30)
-        button(translate, 278, 349, 122, #selector(ask(_:)))
-        button(rewrite, 152, 349, 122, #selector(ask(_:)))
-        button(stop, 19, 349, 114, #selector(cancelWork))
-        caption("پیشنهاد قابل ویرایش", 292)
-        button(refresh, 19, 289, 148, #selector(regenerate))
-        place(output.0, 24, 148, 552, 132)
+        place(styles, 192, 350, 388, 34)
+        button(email, 24, 351, 166, #selector(changed))
+        caption("پیشنهاد قابل ویرایش", 316)
+        button(refresh, 19, 313, 148, #selector(regenerate))
+        place(output.0, 24, 152, 552, 156)
         button(copyTitle, 19, 104, 112, #selector(copySubject))
         subject.isSelectable = true
         subject.lineBreakMode = .byTruncatingTail
@@ -130,101 +103,19 @@ final class WritingPanel: NSObject, NSTextViewDelegate, NSWindowDelegate {
         input.1.string = draft?.part ?? ""
         input.1.delegate = self
         output.1.delegate = self
-        providerChanged()
         regenerate()
     }
 
-    private var provider: WritingProvider { service.indexOfSelectedItem == 1 ? .openAI : .local }
-
-    @objc private func providerChanged() {
-        cancelWork()
-        let cloud = provider == .openAI
-        secret.isHidden = !cloud
-        if !cloud { secret.stringValue = "" }
-        privacy.textColor = cloud ? .systemOrange : .secondaryLabelColor
-        privacy.stringValue = cloud
-            ? "با زدن ترجمه یا بازنویسی، متن بالا به OpenAI ارسال می‌شود. ممکن است هزینه داشته باشد."
-            : "ترجمه و بازنویسی روی همین مک به Ollama و مدل gemma3:4b نیاز دارند."
-        updateActions()
-    }
-
-    @objc private func cancelWork() {
-        generation += 1
-        work?.cancel()
-        work = nil
-        updateActions()
-    }
-
-    @objc private func ask(_ sender: NSButton) {
-        guard work == nil, WritingStyle.allCases.indices.contains(styles.selectedSegment),
-              let target = WritingTarget(rawValue: language.indexOfSelectedItem) else { return }
-        let source = input.1.string
-        let request: ModelRequest
-        do {
-            request = try ModelRequest(source: source, style: WritingStyle.allCases[styles.selectedSegment],
-                                       email: email.state == .on, translate: sender === translate,
-                                       target: target, provider: provider, key: secret.stringValue)
-        } catch {
-            hint.stringValue = (error as? ModelProblem ?? .input).localizedDescription
-            return
-        }
-        delay?.invalidate()
-        generation += 1
-        let id = generation
-        work = Task.detached { [weak self] in
-            let outcome: Result<String, ModelProblem>
-            do {
-                outcome = .success(try await request.send())
-            } catch {
-                let fallback: ModelProblem = request.provider == .local ? .localUnavailable : .onlineUnavailable
-                outcome = .failure(error as? ModelProblem ?? fallback)
-            }
-            guard !Task.isCancelled else { return }
-            // NSApp.runModal has its own event loop. DispatchQueue.main alone can stall here.
-            RunLoop.main.perform(inModes: [.modalPanel, .default]) { [weak self] in
-                MainActor.assumeIsolated { self?.receive(outcome, id: id, source: source) }
-            }
-        }
-        updateActions()
-    }
-
-    private func receive(_ outcome: Result<String, ModelProblem>, id: Int, source: String) {
-        guard id == generation, work != nil else { return }
-        work = nil
-        guard input.1.string.utf16.elementsEqual(source.utf16) else { changed(); return }
-        switch outcome {
-        case .success(let result):
-            output.1.string = result
-            output.1.undoManager?.removeAllActions()
-            subject.stringValue = writer.suggest(result, style: .polish, email: false).subject
-            pending = false
-            edited = true
-            updateActions()
-        case .failure(let issue):
-            updateActions()
-            hint.stringValue = issue.localizedDescription
-        }
-    }
-
     private func updateActions() {
-        let working = work != nil
-        let textReady = !input.1.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        translate.isEnabled = !working && textReady
-        rewrite.isEnabled = translate.isEnabled
-        stop.isHidden = !working
-        language.isEnabled = !working
-        secret.isEnabled = !working
-        refresh.isEnabled = !working
         let result = output.1.string
-        let valid = !working && !pending && result.utf16.count <= Writer.limit &&
+        let valid = !pending && result.utf16.count <= Writer.limit &&
             !result.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let fits = multiline || result.rangeOfCharacter(from: .newlines) == nil
-        refresh.isHidden = !edited && !pending
-        copyTitle.isEnabled = !working && !pending && !subject.stringValue.isEmpty
+        refresh.isHidden = !edited
+        copyTitle.isEnabled = !pending && !subject.stringValue.isEmpty
         copyBody.isEnabled = valid
         apply.isEnabled = valid && draft != nil && fits && result != draft?.part
-        if working { hint.stringValue = "در حال پردازش… با ویرایش متن، درخواست لغو می‌شود." }
-        else if pending && edited { hint.stringValue = "برای متن جدید، پیشنهاد آفلاین، ترجمه یا بازنویسی را انتخاب کنید." }
+        if pending && edited { hint.stringValue = "بازسازی پیشنهاد، ویرایش دستی را جایگزین می‌کند." }
         else if input.1.string.utf16.count > Writer.limit || result.utf16.count > Writer.limit {
             hint.stringValue = "متن طولانی است. حداکثر \(Writer.limit) واحد نوشتاری را وارد کنید."
         } else if draft == nil { hint.stringValue = "حالت دستی • نتیجه را کپی کنید." }
@@ -235,7 +126,6 @@ final class WritingPanel: NSObject, NSTextViewDelegate, NSWindowDelegate {
 
     func textDidChange(_ notification: Notification) {
         delay?.invalidate()
-        if work != nil { cancelWork() }
         if (notification.object as? NSTextView) === output.1 {
             edited = true
             updateActions()
@@ -245,7 +135,6 @@ final class WritingPanel: NSObject, NSTextViewDelegate, NSWindowDelegate {
     }
 
     @objc private func changed() {
-        if work != nil { cancelWork() }
         delay?.invalidate()
         pending = true
         updateActions()
@@ -283,12 +172,12 @@ final class WritingPanel: NSObject, NSTextViewDelegate, NSWindowDelegate {
         requested = true
         NSApp.stopModal()
     }
-    @objc private func dismiss() { cancelWork(); NSApp.stopModal() }
+    @objc private func dismiss() { NSApp.stopModal() }
     func windowShouldClose(_ sender: NSWindow) -> Bool { dismiss(); return false }
     func windowDidResignKey(_ notification: Notification) {
         if !requested && NSApp.modalWindow === window {
             draft = nil
-            cancelWork()
+            updateActions()
         }
     }
 
@@ -302,41 +191,6 @@ final class WritingPanel: NSObject, NSTextViewDelegate, NSWindowDelegate {
     }
 
     #if KEYFLIP_TESTS
-    private var testStep = 0
-    @objc private func simulateClick(_ timer: Timer) {
-        switch testStep {
-        case 0:
-            precondition(work == nil && provider == .local && secret.isHidden)
-            ask(translate)
-            precondition(work != nil && !apply.isEnabled && !copyBody.isEnabled)
-            let obsolete = generation
-            cancelWork()
-            receive(.success("stale"), id: obsolete, source: input.1.string)
-            precondition(output.1.string == "Please check the file.")
-            ask(translate)
-        case 1:
-            guard work == nil else { return }
-            precondition(output.1.string == "لطفاً فایل را بررسی کن." && copyBody.isEnabled)
-            service.selectItem(at: 1)
-            providerChanged()
-            precondition(!secret.isHidden && privacy.stringValue.contains("OpenAI"))
-            ask(rewrite)
-            precondition(work == nil)
-            secret.stringValue = "synthetic"
-            ask(rewrite)
-        case 2:
-            guard work == nil else { return }
-            precondition(output.1.string == "Can you check the file?")
-            service.selectItem(at: 0)
-            providerChanged()
-            precondition(secret.stringValue.isEmpty && secret.isHidden)
-            timer.invalidate()
-            dismiss()
-        default: fatalError("unexpected test step")
-        }
-        testStep += 1
-    }
-
     // Drive the actual controls with a synthetic selection; never touch the pasteboard.
     func testControls() {
         precondition(input.1.string == "Please check teh file.")
@@ -354,21 +208,16 @@ final class WritingPanel: NSObject, NSTextViewDelegate, NSWindowDelegate {
         regenerate()
         precondition(apply.isEnabled && refresh.isHidden)
         if ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" {
-            let timer = Timer(timeInterval: 0.1, target: self, selector: #selector(simulateClick(_:)), userInfo: nil, repeats: true)
-            let safety = Timer(timeInterval: 10, target: self, selector: #selector(dismiss), userInfo: nil, repeats: false)
+            let timer = Timer(timeInterval: 0.2, target: self, selector: #selector(dismiss), userInfo: nil, repeats: false)
             RunLoop.main.add(timer, forMode: .modalPanel)
-            RunLoop.main.add(safety, forMode: .modalPanel)
-            precondition(!open() && testStep == 3)
-            timer.invalidate()
-            safety.invalidate()
-            print("PASS modal translate, cancellation, stale reply, privacy and two mocked model providers")
+            precondition(!open())
         }
-        print("PASS native writing controls, email frame, single-line safety, edit protection and cancellation")
+        print("PASS native F11 controls, email frame, single-line safety, edit protection and cancellation")
     }
     #endif
 
     func present() async {
-        defer { delay?.invalidate(); cancelWork(); secret.stringValue = "" }
+        defer { delay?.invalidate() }
         while open() {
             guard let original = draft, let editor = original.editor as? FrontEditor else { return }
             do {
