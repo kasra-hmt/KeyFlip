@@ -50,7 +50,7 @@ func coreTests(data: URL, fixture: URL) throws {
     try check(writer.suggest(inline, style: .followup, email: true).body == inline, "repeat inline follow-up")
     try check(writer.suggest("Hi Ali, check teh file.", style: .followup, email: true).body
               .hasPrefix("Hi Ali,\nFollowing up on my previous message,"), "recipient preserved")
-    try check(writer.suggest(" \r\n teh ", style: .polish, email: false).body == " \r\n The ", "selection boundaries")
+    try check(writer.suggest(" \r\n teh ", style: .polish, email: false).body == " \r\n the ", "selection boundaries")
     let untouched = "teh@example.org ID_teh-83 12.50 ۱۴۰۳/۱۲/۲۹ \u{60}teh\u{60}\n> teh quote\nsystemctl status teh\nABC-TEH-23 txn=pls hi+qa@example.com?subject=teh&body=pls"
     try check(writer.suggest(untouched, style: .polish, email: false).body == untouched, "protected tokens")
     try check(writer.suggest("  ", style: .friendly, email: true).body.isEmpty, "empty")

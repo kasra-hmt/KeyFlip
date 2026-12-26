@@ -32,6 +32,17 @@ struct ModelRequest {
     let request: URLRequest
     private let leading, trailing: String
 
+    static func automaticTarget(_ text: String) -> String {
+        let cleaned = text.replacingOccurrences(of: #"(?i)(?:https?://|www\.)\S+|\S+@\S+|\x60[^\x60]*\x60"#,
+                                                 with: "", options: .regularExpression)
+        var persian = 0, english = 0
+        for c in cleaned.unicodeScalars where CharacterSet.letters.contains(c) {
+            if (0x600...0x6ff).contains(c.value) { persian += 1 }
+            else if c.isASCII { english += 1 }
+        }
+        return persian > english ? "English" : "Persian (Iran)"
+    }
+
     init(source: String, style: WritingStyle, email: Bool, translate: Bool,
          target: WritingTarget, provider: WritingProvider, key: String) throws {
         self.provider = provider
@@ -48,7 +59,7 @@ struct ModelRequest {
             case .persian: language = "Persian (Farsi)"
             case .english: language = "English"
             case .automatic:
-                language = "English if the main language is Persian, otherwise Persian (Farsi)"
+                language = Self.automaticTarget(content)
             }
             task = "Translate the entire message into \(language)."
         } else {
@@ -84,9 +95,9 @@ struct ModelRequest {
             payload["model"] = "gemma3:4b"
             payload["options"] = ["temperature": 0.2, "num_ctx": 8192] as [String: Any]
         case .openAI:
-            let secret = key.trimmingCharacters(in: .whitespacesAndNewlines)
+            let secret = key
             guard !secret.isEmpty, secret.utf8.count <= 512,
-                  secret.utf8.allSatisfy({ (33...126).contains($0) }) else { throw ModelProblem.key }
+                  secret.range(of: #"\A[A-Za-z0-9._-]+\z"#, options: .regularExpression) != nil else { throw ModelProblem.key }
             req.setValue("Bearer " + secret, forHTTPHeaderField: "Authorization")
             payload["model"] = "gpt-4.1-mini"
             payload["store"] = false
@@ -97,7 +108,13 @@ struct ModelRequest {
     }
 
     private struct Reply: Decodable {
-        struct Message: Decodable { let content: String; let refusal: String? }
+        struct Present: Decodable { init(from decoder: Decoder) {} }
+        struct Message: Decodable {
+            let role: String
+            let content: String
+            let refusal: Present?
+            let tool_calls: Present?
+        }
         struct Choice: Decodable { let finish_reason: String; let message: Message }
         let choices: [Choice]?
         let message: Message?
@@ -106,7 +123,8 @@ struct ModelRequest {
     }
 
     func decode(_ data: Data) throws -> String {
-        guard data.count <= Self.byteLimit,
+        guard data.count <= Self.byteLimit, String(data: data, encoding: .utf8) != nil,
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any], object["error"] == nil,
               let reply = try? JSONDecoder().decode(Reply.self, from: data) else { throw ModelProblem.incomplete }
         let message: Reply.Message
         switch provider {
@@ -115,13 +133,22 @@ struct ModelRequest {
                 else { throw ModelProblem.incomplete }
             message = answer
         case .openAI:
-            guard let choice = reply.choices?.first, choice.finish_reason == "stop"
+            guard reply.choices?.count == 1, let choice = reply.choices?.first, choice.finish_reason == "stop"
                 else { throw ModelProblem.incomplete }
             message = choice.message
         }
+        guard message.role == "assistant", message.tool_calls == nil, message.refusal == nil,
+              message.content.utf16.count <= Writer.limit,
+              message.content.unicodeScalars.allSatisfy({ scalar in
+                  switch scalar.value {
+                  case 9, 10, 13: return true
+                  case 0...31, 127...159, 0xfffc, 0xfffd: return false
+                  default: return true
+                  }
+              }) else { throw ModelProblem.incomplete }
         let content = message.content.trimmingCharacters(in: .whitespacesAndNewlines)
         let result = leading + content + trailing
-        guard message.refusal == nil, !content.isEmpty, !content.contains("\0"),
+        guard !content.isEmpty,
               result.utf16.count <= Writer.limit else { throw ModelProblem.incomplete }
         return result
     }

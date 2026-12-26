@@ -74,7 +74,13 @@ private func pumpHotKey(_ field: FrontEditor, backup: Bool, writing: Bool = fals
         print("FAIL macOS did not deliver the simulated shortcut. A Carbon-only test is insufficient.")
         throw EditProblem.failed
     }
-    guard events == [writing ? 3 : (backup ? 2 : 1)], !KFShortcutHeld(), eventPID == field.pid, field.focused else { throw EditProblem.moved }
+    // The test fixture can briefly lose focus during an input source change.
+    // Wait for that same process and field before proceeding with any edits.
+    guard events == [writing ? 3 : (backup ? 2 : 1)], eventPID == field.pid,
+          waitFor({ field.focused && !KFShortcutHeld() }) else {
+        print("Unexpected activation: held=\(KFShortcutHeld()) focus=\(field.focused)")
+        throw EditProblem.moved
+    }
 }
 
 private func externalEditing(_ reviewer: Reviewer, writingKey: Bool) throws {

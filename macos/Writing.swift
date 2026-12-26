@@ -68,7 +68,8 @@ struct Writer {
         sub(#"(?m)^ (?=\S)"#, "")
         // Capitalize only the first lowercase letter of a normal English sentence.
         let starts = try! NSRegularExpression(pattern: #"(?m)(?:^|[.!?]\h+)([a-z])(?=[a-z]|\b)"#)
-        let matches = starts.matches(in: text, range: NSRange(location: 0, length: text.utf16.count))
+        let single = source.range(of: #"^[a-z]+$"#, options: .regularExpression) != nil
+        let matches = single ? [] : starts.matches(in: text, range: NSRange(location: 0, length: text.utf16.count))
         let result = NSMutableString(string: text)
         for match in matches.reversed() {
             let r = match.range(at: 1)

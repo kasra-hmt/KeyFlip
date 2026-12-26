@@ -2,8 +2,8 @@ import Foundation
 
 // Every model session uses this fixture in test builds, including the native modal test.
 final class ModelFixture: URLProtocol {
-    static let local = #"{"done":true,"done_reason":"stop","message":{"content":" لطفاً فایل را بررسی کن. "}}"#
-    static let online = #"{"choices":[{"finish_reason":"stop","message":{"content":"Can you check the file?"}}]}"#
+    static let local = #"{"done":true,"done_reason":"stop","message":{"role":"assistant","content":" لطفاً فایل را بررسی کن. "}}"#
+    static let online = #"{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"Can you check the file?"}}]}"#
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -22,13 +22,13 @@ final class ModelFixture: URLProtocol {
 
 func modelTests() throws {
     let source = " \nPlease check the file. \r\n"
-    func make(_ provider: WritingProvider, _ text: String = source, _ key: String = "synthetic",
+    func make(_ provider: WritingProvider, _ text: String, _ key: String = "synthetic",
               _ language: WritingTarget = .automatic) throws -> ModelRequest {
         try ModelRequest(source: text, style: .friendly, email: true, translate: provider == .local,
                          target: language, provider: provider, key: key)
     }
-    let local = try make(.local)
-    let online = try make(.openAI)
+    let local = try make(.local, source)
+    let online = try make(.openAI, source)
     precondition(local.request.url?.absoluteString == "http://127.0.0.1:11434/api/chat")
     precondition(online.request.url?.absoluteString == "https://api.openai.com/v1/chat/completions")
     precondition(local.request.value(forHTTPHeaderField: "Authorization") == nil)
@@ -51,10 +51,24 @@ func modelTests() throws {
     for text in [" \n", String(repeating: "🙂", count: 1501), "hello\0"] {
         precondition((try? make(.local, text)) == nil)
     }
-    for key in ["", "one\ntwo", "two words"] { precondition((try? make(.openAI, source, key)) == nil) }
+    for key in ["", "one\ntwo", "two words", "a+", " padded "] { precondition((try? make(.openAI, source, key)) == nil) }
     let response = try local.decode(Data(ModelFixture.local.utf8))
     precondition(response == " \nلطفاً فایل را بررسی کن. \r\n")
-    for raw in ["{}", "error", ModelFixture.online,
+    precondition(ModelRequest.automaticTarget("سلام https://example.org/a/long/path") == "English")
+    precondition(ModelRequest.automaticTarget("Send the file.") == "Persian (Iran)")
+    let valid = ModelFixture.local
+    let invalid = [
+        valid.replacingOccurrences(of: "assistant", with: "user"),
+        valid.replacingOccurrences(of: #""role":"#, with: #""tool_calls":[],"role":"#),
+        valid.replacingOccurrences(of: #""role":"#, with: #""refusal":"No","role":"#),
+        valid.replacingOccurrences(of: #""done":"#, with: #""error":null,"done":"#),
+        valid.replacingOccurrences(of: "فایل", with: #"\u0001"#),
+        valid.replacingOccurrences(of: "فایل", with: #"\u0080"#),
+        valid.replacingOccurrences(of: "فایل", with: #"\ufffd"#),
+        valid.replacingOccurrences(of: "فایل", with: #"\ufffc"#),
+        valid.replacingOccurrences(of: "لطفاً فایل را بررسی کن.", with: String(repeating: "x", count: 11999))
+    ]
+    for raw in invalid + ["{}", "error", ModelFixture.online,
                 ModelFixture.local.replacingOccurrences(of: "true", with: "false"),
                 ModelFixture.local.replacingOccurrences(of: "stop", with: "length"),
                 ModelFixture.local.replacingOccurrences(of: "لطفاً فایل را بررسی کن.", with: ""),
